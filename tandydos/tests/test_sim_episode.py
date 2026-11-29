@@ -7,6 +7,7 @@ from sim_episode import (FONT,sim_material,sim_pixel,glyph_pixel,
 from test_minimal_art import sample_world
 from test_tandy_art_pack import wad,patch
 from prepare import HEADER,ENTRY,wad_lumps,parse_patch_pixels
+from tandy_art import raster_patch
 import struct
 
 class TestSim(unittest.TestCase):
@@ -33,11 +34,11 @@ class TestSim(unittest.TestCase):
             self.assertEqual(len(glyph),7)
             self.assertTrue(all(len(row)==5 for row in glyph))
             self.assertTrue(all(set(row)<=set("01") for row in glyph))
-        self.assertTrue(glyph_pixel("A",32,25))
+        self.assertTrue(glyph_pixel("A",32,32))
     def test_numeric_patch_still_parses_and_preserves_anchor(self):
         old=patch()
         for name in (b"STCFN065",b"STGANUM3",b"STYSNUM8",b"STGNUM2"):
-            new=recolor_ui_lump(name,old,parse_patch_pixels,None)
+            new=recolor_ui_lump(name,old,parse_patch_pixels,raster_patch)
             self.assertIsNotNone(new)
             self.assertEqual(parse_patch_pixels(new)[:2],(24,24))
             self.assertEqual(new[:8],old[:8])
