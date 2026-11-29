@@ -17,6 +17,61 @@ Build a purposefully stylized, extremely simple, readable and responsive DOOM fo
 7. Respect 8086 instruction compatibility, 640 KB conventional memory, patch post/column offsets, palette/colormap handling, input latency, audio timing and original art licensing. Wolfenstein is inspiration, not freely redistributable assets.
 8. Run relevant tests and DOSBox-X smoke tests, but do not claim visual quality, fast input or real-machine speed without real EX observation/timedemo. Distinguish **source verified**, **emulator verified** and **hardware verified** in reports.
 9. State what changed, what stayed untouched, expected CPU/memory consequences, regression tests and quick revert instructions. Do not celebrate an image-quality failure because CI is green.
+10. **For every bug fix: update the dated bug-fix register below in this same commit/PR**, including the hardware evidence, exact root cause, test status, and how to A/B or revert.
+
+## REQUIRED: bug-fix documentation in this file
+
+**Every bug fix MUST update the root `AGENTS.md` in the SAME commit/PR as the code and tests.** This is part of the definition of done, not an optional follow-up or README-only note. Never delete previously recorded regressions to make the current branch look better.
+
+For every new fix, append or update a dated entry under **Bug-fix register** with:
+- **Symptom and physical evidence:** What a player sees, which EX/CRT/key behavior was reported, and which build/profile was affected.
+- **Root cause / hypothesis:** Separate confirmed source defects from suspected hardware/rendering problems. Do not mislabel an art regression as a missing BSP polygon without evidence.
+- **Exact fix and locations:** Files, changed asset/scan code/render algorithm, why the solution is safe, and what must NOT be modified.
+- **Tests and verification:** Unit/DOSBox/real EX status **independently**, plus one concrete physical acceptance/reproduction test. A CI green check does not establish physical success.
+- **Regression and reversal:** Which Classic/Minimal/SIM modes must remain unaffected and an easy A/B comparison or switch to revert.
+- **Commit or issue link:** Add the actual short commit SHA if known; update pending CI/hardware status after the result arrives.
+
+Before *any* new graphical, keyboard or performance change, read the register and check that the proposed fix does not reproduce a previously documented failure. If new CRT evidence contradicts an old "fix," label it **regression/open**, explain the corrective action, and preserve the history. If a PR fixes an existing entry, update its test status rather than adding contradictory descriptions.
+
+## Bug-fix register — do not repeat these mistakes
+
+### 2026-11-29 — E1M1 stair risers incorrectly depicted as switches (**source fix committed; physical validation pending**)
+- **Symptom:** Physical Tandy EX screenshot shows disconnected green/gray/black shapes at what appears to be the stairway. User reports some gray surfaces seem absent. It is **not yet proven** that any map polygon fails to render.
+- **Confirmed defect:** `tandydos/sim_episode.py:sim_material()` classified any texture containing `STEP` as `switch`, causing DOOM stair-riser material to use a big button/control-panel graphic rather than a stair edge. Other gray surfaces had too little contrast against flat gray floors/ceilings.
+- **Fix:** Commit `007690d141`: classify `STEP...` as a dedicated `step` material **before** switch matching. Use a continuous, at-least-eight-source-pixel-wide light stair lip, medium-gray riser, dark base seam; broaden gray masonry joints. Keep WAD map geometry, original COLORMAP, FastWalls algorithm, HUD and Classic untouched.
+- **Tests:** `tandydos/tests/test_sim_episode.py` asserts `STEP6` resolves to `step`, not `switch`, and checks continuous leading bands. CI and real EX verification must be recorded separately.
+- **Hardware check:** On the real Tandy, revisit the same E1M1 staircase using `DOOM -tand -tex sim` and `DOOM -tand -tex sim -nofastwalls`. If the edge appears only without FastWalls, investigate vertical sample quantization. If absent in both, inspect patch opacity/posts, overlapping textures and geometry. **Do not claim the gray-face problem is fully resolved until the photograph confirms it.**
+
+### 2026-11-29 — SIM HUD and custom 5×7 text regression (**code rollback committed; physical confirmation pending**)
+- **Symptom:** Physical EX photographs of SIM show gigantic, barely legible red digits, lost AMMO/HEALTH/ARMOR labels and noisy/inconsistent text. User explicitly said the HUD was **not an improvement**.
+- **Cause:** The first full-level SIM generator replaced `STBAR` with a blank industrial backdrop and overwrote `STCFN`, `STGANUM`, `STYSNUM`, `STGNUM` glyph patches with scaled 5×7 shapes, destroying established letterform proportions and labels.
+- **Fix:** Commits `6441298386`, `0e3f305d80`, `9deb272286`: restore **byte-identical Classic** SIM `STBAR`, numeric glyphs, faces and message font; retain the original UI word-art ink for menu/intermission and add only a black halo around it in `tandydos/sim_episode.py:outlined_text_patch`. Do not revert the much better wall colors in order to address HUD issues.
+- **Tests:** `tandydos/tests/test_sim_episode.py` verifies HUD unchanged from Classic and outline preserves original pixels and alignment. **CRT legibility and outline spacing remain to be confirmed physically**.
+- **Regression guard:** Future UI experiments must be separately selectable, compare real pixel sizes on 160×200 CRT, and never silently overwrite original HUD/text in Classic or SIM. If outlines clip, debug patch origin, width, and post format, not generic blurring.
+
+### 2026-11-29 — Original Tandy 1000 EX inverted-T arrow keys ignored (**hardware verified by user**)
+- **Symptom:** The dedicated EX cursor keys did not move the player, although numeric keypad arrows worked.
+- **Cause:** `tandydos/engine/i_system.c` recognized only IBM XT keypad directional scan codes (up `48h`, left `4Bh`, down `50h`, right `4Dh`).
+- **Fix:** Commit `63b6208a00`: map original Tandy inverted-T raw make scan codes **up `29h`, left `2Bh`, down `4Ah`, right `4Eh`** to existing `KEYD_UP/DOWN/LEFT/RIGHT`, preserving break events (make | `80h`). Gate the native mapping by Tandy ROM signature detected before IRQ1 hook, independent of the graphics overlay; preserve keypad support and IBM PC grave/backslash semantics.
+- **Tests:** `tandydos/tests/test_tandy_keyboard.py` checks code maps, hardware gate and key-up path. User subsequently reported **“The Tandy keys did work great!”** on the real EX. Do not remove or overwrite this confirmed behavior.
+- **Regression guard:** Check held-key release (no stuck walking/turning), menus, automap, keypad, and PC keyboard behavior when editing input/ISR/queue. Be cautious of extra keyboard latency on ~7 MHz hardware.
+
+### 2026-11-29 — Watcom M_CheckParm type mismatch (**CI verified**)
+- **Symptom:** First experimental `-fastwalls` build failed compiling `tandydos/engine/i_vcga.c` with Watcom E1062 inconsistent return type.
+- **Cause:** A new local `extern int M_CheckParm(char*)` conflicted with the existing `int16_t` declaration in `doomdef.h` for the 16-bit ABI.
+- **Fix:** Commit `7ffe1aefd2`: remove the competing declaration and use the canonical header prototype. Follow the target 16-bit ABI and headers; do not guess `int` widths.
+- **Verification:** Subsequent Build #30 compiled and passed DOSBox-X tests. Compiler regression is closed.
+
+### 2026-11-29 — SIM font test fixture failed initially (**CI verified**)
+- **Symptom:** First combined SIM CI run failed custom glyph assertion and patch generation because the test passed a null raster function.
+- **Fix:** Commit `5a1acfd53e`: use the real `raster_patch` fixture and assert on an actually lit glyph pixel. Later source/CI checks passed; this is a test-fixture fix, not evidence that the 5×7 HUD looked acceptable on CRT (it did not, and was reverted).
+- **Regression guard:** Keep WAD integrity, glyph post, anchor/origin and real-screen readability separate; a test pass cannot replace a physical quality check.
+
+### E1M1 wall-art and performance lessons (**ongoing**)
+- **Earlier failure:** EGA color-pair blending and dense texture conversion yielded rainbow confetti; a 5-patch Clean experiment and later 64-patch full Art redraw did not establish readable world graphics. Never claim "all texture names covered" means all wall surfaces are correct.
+- **Successful direction:** Build #28 `DOOMTM.WAD` showed broad green/brown shapes and was a *physically observed visual improvement*. This is the basis for simple original DOOM material families in `DOOMTS.WAD` (`-tand -tex sim`).
+- **Engineering limitation:** `tandydos/engine/i_vcga.c` optional four-row wall sampler (`-fastwalls`; SIM default) reduces some texture/lighting lookups but may swallow thin horizontal seams/steps. Measure an identical scene with `-nofastwalls`; the user reported Build #30 *felt faster*, but a precise hardware FPS gain has **not** been established.
+- **Invariant:** Preserve Classic `DOOMT16.WAD`, Minimal `DOOMTM.WAD`, SIM `DOOMTS.WAD`, and available Clean/Art profiles for A/B. `-tand` is the short Tandy fast selector; `-tex sim` selects the profile, automatically enabling FastWalls; `-nofastwalls` disables it for comparison.
 
 ## Project landmarks
 - [Tandy DOOM Bible](docs/TANDY_DOOM_BIBLE.md): **authoritative** art direction, constraints, testing and acceptance.
