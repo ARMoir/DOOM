@@ -115,7 +115,7 @@ static void help(void)
     puts("  -auto          Enable automatic detection");
     puts("  -detect        Report detected mode and exit");
     puts("  -sound MODE    auto / tandy / pc (independent of video)");
-    puts("  -textures MODE classic / clean / art (Tandy only)");
+    puts("  -textures MODE classic / clean / art / minimal (Tandy only)");
     puts("  -ambient       Enable optional short PSG demo music");
     puts("  -nomusic       Sound effects only (default)");
     puts("  -nosfx         Disable effects; use -ambient for music");
@@ -163,12 +163,13 @@ int main(int argc, char **argv)
             continue;
         }
         if (same(arg, "-textures")) {
-            if (++i >= argc || (!same(argv[i],"classic") && !same(argv[i],"clean") && !same(argv[i],"art"))) {
-                fputs("Use -textures classic, clean or art.\n", stderr); return 2;
+            if (++i >= argc || (!same(argv[i],"classic") && !same(argv[i],"clean") && !same(argv[i],"art") && !same(argv[i],"minimal"))) {
+                fputs("Use -textures classic, clean, art or minimal.\n", stderr); return 2;
             }
             if (count + 2 >= MAX_ARGS) return 2;
             texture_mode = same(argv[i], "clean") ? 1 :
-                           (same(argv[i], "art") ? 2 : 0);
+                           (same(argv[i], "art") ? 2 :
+                            (same(argv[i], "minimal") ? 3 : 0));
             launch_args[count++] = "-textures";
             launch_args[count++] = argv[i];
             continue;
@@ -193,7 +194,8 @@ int main(int argc, char **argv)
         fputs("Experimental textures require Tandy graphics.\n",stderr); return 2;
     }
     overlay = overlay_for(selected);
-    wad = texture_mode == 2 ? "DOOMTA.WAD" :
+    wad = texture_mode == 3 ? "DOOMTM.WAD" :
+          texture_mode == 2 ? "DOOMTA.WAD" :
           texture_mode == 1 ? "DOOMTC.WAD" : wad_for(selected);
     fp = fopen(overlay, "rb");
     if (!fp) {
@@ -212,8 +214,9 @@ int main(int argc, char **argv)
     printf("Video: %s%s\n", mode_name(selected),
            override == VIDEO_AUTO ? " (auto)" : " (forced)");
     if (selected == VIDEO_TANDY || selected == VIDEO_TANDY_HI)
-        printf("Textures: %s\n", texture_mode == 2 ? "art" :
-               (texture_mode == 1 ? "clean" : "classic"));
+        printf("Textures: %s\n", texture_mode == 3 ? "minimal" :
+               (texture_mode == 2 ? "art" :
+                (texture_mode == 1 ? "clean" : "classic")));
     fflush(stdout);
     /* DOS MZ loader will recognize the executable header inside .OVL. */
     execv(overlay, launch_args);

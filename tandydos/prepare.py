@@ -11,6 +11,7 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 from clean_textures import make_clean_patches
 from tandy_art import build_tandy_art_wad
+from minimal_art import build_minimal_wad
 
 PORT = Path(__file__).resolve().parent
 TAG = "v20260304"
@@ -519,6 +520,18 @@ def prepare(output, binaries, archives, modes):
                 art_wad, art_stats = build_tandy_art_wad(
                     wad, wad_lumps, parse_patch_pixels, HEADER, ENTRY)
                 (stage / "DOOMTA.WAD").write_bytes(art_wad)
+                minimal_wad, minimal_stats = build_minimal_wad(
+                    wad, wad_lumps, parse_patch_pixels, HEADER, ENTRY)
+                (stage / "DOOMTM.WAD").write_bytes(minimal_wad)
+                (stage / "MINIMAL.TXT").write_text(
+                    "TANDY DOOM - MINIMAL WALL DIAGNOSTIC\n"
+                    "DOOM -tandy -textures minimal\n"
+                    "DOOM -tandyhi -textures minimal\n"
+                    "Real Tandy CRT validation required.\n" +
+                    "\n".join(f"{k}: {v}"
+                              for k,v in sorted(minimal_stats.items())) + "\n",
+                    encoding="ascii")
+                print("Tandy minimal vertical slice:", minimal_stats, flush=True)
                 (stage / "ART.TXT").write_text(
                     "ORIGINAL TANDY ART TEST - no Wolfenstein game assets\n" +
                     "DOOM -tandyhi -textures art\n" +

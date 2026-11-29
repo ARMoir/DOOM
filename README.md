@@ -358,6 +358,29 @@ animation. The tests validate all generated DOOM patch posts and
 that the underlying sprite anchors stay identical.
 
 
+## New: Minimal Tandy wall diagnostic (Bible Phase 1)
+
+**Before rewriting any more graphics, test three known E1M1 materials on the physical Tandy.**
+The optional `DOOMTM.WAD` redraws just **BROWN1, BROWNGRN and STARTAN3**,
+the three most frequent named E1M1 wall textures, as extremely sparse
+brown slabs and green industrial panels with thick black seams and almost
+no detail. It deliberately uses only 2–4 solid RGBI color roles per wall.
+All other textures, doors, guns, enemies, HUD, title screen, maps, audio
+and the existing runtime renderer stay **exactly the same as Classic**.
+
+Run `DOOM -tandy -textures minimal` (fast) or
+`DOOM -tandyhi -textures minimal` (60-column) and compare with
+`-textures classic`. The game directory includes `MINIMAL.TXT`
+with actual replaced patches and reference coverage.
+
+**This is a color/texture pipeline diagnostic, not an FPS optimization.**
+Precomputed simpler pixels still use the same renderer instructions.
+If the solid walls are **still rainbow-confetti**, stop redesigning art:
+inspect COLORMAP indexing, projection column selection and packed RGBI
+pixel transfer, then build a low-cost solid wall rasterizer as a separate,
+measured experiment. No new quality or 7 MHz speed claim is justified
+without a CRT test. Classic/Clean/Art remain available and unchanged.
+
 ## E1M1 map-driven full-wall redesign
 
 The first Art releases only replaced the first matching STARTAN wall patch
