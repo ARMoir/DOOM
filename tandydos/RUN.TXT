@@ -161,3 +161,8 @@ E1M1 SIM MODE — RECOMMENDED EXPERIMENT:
 -tand = -tandy; -tex = -textures. SIM defaults to fast walls.
 DOOMTS.WAD contains all E1M1 wall textures, clearer HUD/font/menu text.
 Keep Classic/Clean/Art/Minimal WADs for comparisons. SIM.TXT has details.
+
+TANDY ORIGINAL KEYBOARD:
+The dedicated inverted-T arrow cluster now works: UP=29, LEFT=2B,
+DOWN=4A, RIGHT=4E (hex). Standard keypad 8/4/2/6 also works.
+Test press/release in-game and menus on a physical EX.

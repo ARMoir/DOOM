@@ -358,6 +358,20 @@ animation. The tests validate all generated DOOM patch posts and
 that the underlying sprite anchors stay identical.
 
 
+## Native Tandy 1000 EX arrow keys
+
+The original Tandy EX/SX inverted-T arrow keys emit their **own raw
+scancodes**: up `29h`, left `2Bh`, down `4Ah`, right `4Eh`.
+DOOM now recognizes those as well as the familiar numeric keypad
+8/4/2/6. Movement, menus and automap all receive the same direction
+events, including key releases. Genuine Tandy hardware ROM detection
+keeps these unusual scan codes from interfering with IBM PC keyboards.
+
+No special switch is necessary; run `DOOM -tand -tex sim` as before.
+Please test the physical inverted-T keys, held movement, release, menus
+and automap. An emulator cannot establish native electrical keyboard
+compatibility.
+
 ## E1M1 SIM — full-level simplified graphics + clean UI + fast walls
 
 **New easiest command: `DOOM -tand -tex sim`**. The DOS launcher

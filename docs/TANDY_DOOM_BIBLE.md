@@ -170,3 +170,14 @@ by default for `sim`, but `-nofastwalls` makes an A/B comparison.
 This is a combined engineering milestone, **not proof of quality or
 speed on a real 7 MHz V20**. Future AI should inspect the CRT output,
 measure in both modes, and fix regressions without overwriting Classic.
+
+## Original Tandy inverted-T keyboard keys
+
+The EX/SX original inverted-T cursor keys use different raw IRQ1 make
+scancodes than the IBM keypad: up `29h`, left `2Bh`, down `4Ah`,
+right `4Eh`. Break codes add `80h`. In `i_system.c`, recognize
+these on genuine Tandy hardware *in addition to* XT keypad codes;
+map both press and release to existing DOOM directional events.
+Do not change PC/XT grave/backslash behavior or input responsiveness.
+Test on original EX keyboard in menus, automap and in-game, especially
+key releases to avoid stuck movement. Emulator smoke cannot prove this.

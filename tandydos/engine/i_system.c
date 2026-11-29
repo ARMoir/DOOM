@@ -79,6 +79,17 @@ static volatile byte keyboardqueue[KBDQUESIZE];
 static volatile uint16_t kbdhead;
 static uint16_t kbdtail;
 static boolean isKeyboardIsrSet = false;
+/* The original Tandy keyboard has dedicated inverted-T scan codes.
+ * Detect once before hooking IRQ 1, not inside the interrupt.
+ * The fix is independent of which display mode is in use.
+ */
+static boolean isTandyKeyboard = false;
+static boolean I_HasOriginalTandyKeyboard(void)
+{
+    const byte __far* model = (const byte __far*)MK_FP(0xffff, 0x000e);
+    const byte __far* tandy = (const byte __far*)MK_FP(0xfc00, 0x0000);
+    return *model == 0xff && *tandy == 0x21;
+}
 
 #if defined __DJGPP__ 
 static _go32_dpmi_seginfo oldkeyboardisr, newkeyboardisr;
@@ -104,6 +115,7 @@ static void __interrupt __far I_KeyboardISR(void)
 
 void I_InitKeyboard(void)
 {
+    isTandyKeyboard = I_HasOriginalTandyKeyboard();
 	replaceInterrupt(oldkeyboardisr, newkeyboardisr, KEYBOARDINT, I_KeyboardISR);
 	isKeyboardIsrSet = true;
 }
@@ -128,6 +140,15 @@ void I_InitKeyboard(void)
 #define SC_DOWNARROW		0x50
 #define SC_LEFTARROW		0x4b
 #define SC_RIGHTARROW		0x4d
+
+/* Original Tandy 1000 EX/SX inverted-T arrow cluster.
+ * SX Technical Reference Manual, key codes 66, 84, 85, 86.
+ * Break codes = make | 80h. PC/XT keyboards retain their own map.
+ */
+#define SC_TANDY_UP       0x29
+#define SC_TANDY_LEFT     0x2b
+#define SC_TANDY_DOWN     0x4a
+#define SC_TANDY_RIGHT    0x4e
 
 #define SC_Q	0x10
 #define SC_P	0x19
@@ -190,7 +211,27 @@ void I_StartTic(void)
 		else
 			ev.type = ev_keydown;
 
-		k &= 0x7f;
+        k &= 0x7f;
+
+        /* Apply to both make and break so held movement releases.
+         * The traditional keypad keys remain in the XT switch below.
+         */
+        if (isTandyKeyboard)
+        {
+            switch (k)
+            {
+                case SC_TANDY_UP:    ev.data1 = KEYD_UP;    break;
+                case SC_TANDY_DOWN:  ev.data1 = KEYD_DOWN;  break;
+                case SC_TANDY_LEFT:  ev.data1 = KEYD_LEFT;  break;
+                case SC_TANDY_RIGHT: ev.data1 = KEYD_RIGHT; break;
+                default:            ev.data1 = -1;        break;
+            }
+            if (ev.data1 != -1)
+            {
+                D_PostEvent(&ev);
+                continue;
+            }
+        }
 		switch (k)
 		{
 			case SC_ESCAPE:
