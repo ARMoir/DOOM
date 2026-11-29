@@ -3,7 +3,7 @@ import sys, unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from sim_episode import (FONT,sim_material,sim_pixel,glyph_pixel,
-                         clean_hud_background,make_sim_wad,recolor_ui_lump)
+                         clean_hud_background,make_sim_wad,recolor_ui_lump,outlined_text_patch)
 from test_minimal_art import sample_world
 from test_tandy_art_pack import wad,patch
 from prepare import HEADER,ENTRY,wad_lumps,parse_patch_pixels
@@ -22,12 +22,6 @@ class TestSim(unittest.TestCase):
             samples[name]=material
         self.assertEqual(samples["COMP2"],"computer")
         self.assertNotEqual(samples["STARTAN3"],samples["BIGDOOR1"])
-    def test_hud_has_solid_sensible_boundaries(self):
-        raw=clean_hud_background(bytes(60*32))
-        self.assertEqual(len(raw),1920)
-        for color in raw:
-            self.assertIn(color>>4,(0,7,8,15))
-            self.assertIn(color&15,(0,7,8,15))
     def test_font_is_legible_complete_uppercase(self):
         self.assertTrue(all(c in FONT for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
         for ch,glyph in FONT.items():
@@ -35,13 +29,23 @@ class TestSim(unittest.TestCase):
             self.assertTrue(all(len(row)==5 for row in glyph))
             self.assertTrue(all(set(row)<=set("01") for row in glyph))
         self.assertTrue(glyph_pixel("A",32,32))
-    def test_numeric_patch_still_parses_and_preserves_anchor(self):
+    def test_original_hud_font_is_not_modified(self):
         old=patch()
-        for name in (b"STCFN065",b"STGANUM3",b"STYSNUM8",b"STGNUM2"):
-            new=recolor_ui_lump(name,old,parse_patch_pixels,raster_patch)
-            self.assertIsNotNone(new)
-            self.assertEqual(parse_patch_pixels(new)[:2],(24,24))
-            self.assertEqual(new[:8],old[:8])
+        for name in (b"STCFN065",b"STGANUM3",b"STYSNUM8",b"STGNUM2",b"STFST00"):
+            self.assertIsNone(recolor_ui_lump(name,old,parse_patch_pixels,raster_patch))
+    def test_outline_preserves_inner_ink_and_origin(self):
+        old=patch()
+        outlined=outlined_text_patch(old,parse_patch_pixels)
+        self.assertIsNotNone(outlined)
+        w,h,orig=parse_patch_pixels(old)
+        nw,nh,changed=parse_patch_pixels(outlined)
+        self.assertEqual((nw,nh),(w+4,h+2))
+        xoff,yoff=struct.unpack_from("<hh",old,4)
+        self.assertEqual(struct.unpack_from("<hh",outlined,4),(xoff+2,yoff+1))
+        for (x,y),(off,_) in orig.items():
+            newoff,_=changed[(x+2,y+1)]
+            self.assertEqual(old[off],outlined[newoff])
+        self.assertTrue(any(outlined[off]==0 for off,_ in changed.values()))
     def test_no_map_or_colormap_modified(self):
         # Three sample walls + one UI font and raw status bar.
         original=sample_world()
@@ -49,7 +53,7 @@ class TestSim(unittest.TestCase):
         expanded=[]
         for name,off,size in order:
             if name.rstrip(b"\0")==b"TITLEPIC":
-                expanded.extend([("STBAR",bytes(60*32)),("STCFN065",patch())])
+                expanded.extend([("STBAR",bytes(60*32)),("STCFN065",patch()),("M_NEWG",patch())])
             expanded.append((name.rstrip(b"\0").decode(),original[off:off+size]))
         src=wad(expanded)
         out,report=make_sim_wad(src,wad_lumps,parse_patch_pixels,HEADER,ENTRY)
@@ -58,6 +62,7 @@ class TestSim(unittest.TestCase):
         for k in (b"COLORMAP",b"E1M1",b"THINGS",b"LINEDEFS",
                   b"SIDEDEFS",b"DEMO1",b"TITLEPIC",b"PISGA0",b"PNAMES",b"TEXTURE1"):
             self.assertEqual(old[k],new[k],k)
-        self.assertNotEqual(old[b"STBAR"],new[b"STBAR"])
-        self.assertNotEqual(old[b"STCFN065"],new[b"STCFN065"])
+        self.assertEqual(old[b"STBAR"],new[b"STBAR"])
+        self.assertEqual(old[b"STCFN065"],new[b"STCFN065"])
+        self.assertNotEqual(old[b"M_NEWG"],new[b"M_NEWG"])
 if __name__=="__main__": unittest.main()
