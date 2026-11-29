@@ -5,10 +5,9 @@ title, STBAR, face/keys, digits, and original weapon sprites intact. This mode b
 from Classic, not from the noisy prior Art experiment.
 """
 import struct
-from clean_textures import candidate_patches
-from tandy_art import (e1m1_wall_texture_uses, source_codes,
-                       raster_patch, texture_art_style)
+from tandy_art import e1m1_wall_texture_uses, source_codes
 from minimal_art import minimal_pixel
+from sim_walls import bake_walls
 
 # Tiny 5x7 bitmap font; original designs, not borrowed game graphics.
 FONT = {
@@ -61,11 +60,22 @@ FONT = {
 # These remain pure and easy to unit-test.
 def sim_material(texture):
     t=texture.upper()
-    if "DOOR" in t or "EXIT" in t: return "door"
-    if any(k in t for k in ("COMP","TEK","COMPUT")): return "computer"
+    landmarks = {
+        "SKY1": "sky", "EXITSIGN": "exit sign", "EXITDOOR": "exit door",
+        "DOORTRAK": "track", "DOORSTOP": "track", "LITE3": "light",
+        "NUKE24": "nukage edge", "SLADWALL": "slime wall",
+        "PLANET1": "computer", "BROWNGRN": "olive", "STARGR1": "stone",
+    }
+    if t in landmarks: return landmarks[t]
+    if t.startswith("SW1"): return "switch off"
+    if t.startswith("SW2"): return "switch on"
+    if t.startswith("BRNBIG"): return "brown frame"
+    if "DOOR" in t: return "door"
+    if t.startswith("TEKWALL"): return "conduit"
+    if "COMP" in t: return "computer"
     # STEP is a stair riser/trim in DOOM, not an interactive switch!
     if t.startswith("STEP") or "STEP" in t: return "step"
-    if any(k in t for k in ("LITE","SLAD","HAZ","SWITCH","SW1","SW2")): return "switch"
+    if t.startswith("LITE"): return "light"
     if any(k in t for k in ("STARTAN","STARG","GREEN","STAN")): return "green"
     if any(k in t for k in ("BROWN","BRICK","WOOD","GSTONE")): return "brown"
     if any(k in t for k in ("STONE","GRAY","SHAWN","ROCK")): return "stone"
@@ -76,6 +86,47 @@ def sim_pixel(material,x,y):
     """Big simple DOOM forms: 2-5 colors, almost no surface noise."""
     if material in ("green","brown","steel"):
         return minimal_pixel(material if material!="steel" else "steel",x,y)
+    if material == "olive":
+        if y < 5 or y >= 59: return 8
+        return 2 if 13 <= y < 24 else 6
+    if material == "brown frame":
+        return 8 if y < 7 or x < 8 else 6
+    if material == "track":
+        return 7 if 20 <= x < 43 else 8
+    if material == "light":
+        return 15 if 16 <= x < 48 else 8
+    if material == "slime wall":
+        return 2 if y >= 48 else 8
+    if material == "nukage edge":
+        if y < 12: return 7
+        return 10 if y < 24 else 2
+    if material == "conduit":
+        if 9 <= x < 18 or 41 <= x < 50: return 7
+        return 0 if x < 9 or 32 <= x < 41 else 8
+    if material == "sky":
+        # Two low ridgelines meet at the wrapping panorama seam.
+        distant = 24 + abs((x+9) % 32 - 16) // 2
+        near = 38 + abs(x % 32 - 16) // 2
+        if y < distant: return 7
+        return 8 if y < near else 6
+    if material == "exit sign":
+        if y < 6 or y >= 58: return 8
+        # One EXIT inscription across the assembled 64 x 16 sign.
+        if 8 <= x < 56 and 10 <= y < 52:
+            letter, cell = divmod(x - 8, 12)
+            if cell < 10 and FONT["EXIT"[letter]][(y-10)//6][cell//2] == "1":
+                return 15
+        return 4
+    if material in ("switch on","switch off"):
+        # The switch in SW1STRTN sits between x=16..47, y=72..103
+        # on the 64 x 128 base panel. Keep it there in both states.
+        if not (16 <= x < 48 and 36 <= y < 52):
+            return minimal_pixel("green",x,y)
+        if x < 20 or x >= 44 or y < 38 or y >= 50: return 8
+        active = material == "switch on"
+        if (38 <= y < 43 if active else 45 <= y < 50):
+            return 10 if active else 12
+        return 0
     if material == "stone":
         # Large gray stone blocks. Broad shadow courses distinguish
         # risers and wall face from the flat gray floor/ceiling.
@@ -93,11 +144,11 @@ def sim_pixel(material,x,y):
         if y >= 56: return 0
         if x < 4 or x >= 60: return 0
         return 8
-    if material == "door":
+    if material in ("door","exit door"):
         if x<5 or x>=59 or y<5 or y>=59:return 0
-        if x in (5,6,57,58) or y in (5,6,57,58):return 14
+        if x in (5,6,57,58) or y in (5,6,57,58):return 7
         if 29<=x<=34:return 0
-        if 13<=y<18 and 19<=x<45:return 10
+        if 10<=y<20 and 12<=x<52:return 14 if material == "exit door" else 7
         return 8
     if material == "computer":
         if x<4 or x>=60 or y<5 or y>=59:return 0
@@ -108,14 +159,6 @@ def sim_pixel(material,x,y):
             return 0
         if 46<=y<=52 and 15<=x<=25:return 14
         return 8
-    if material=="switch":
-        if x<5 or x>=59 or y<7 or y>=57:return 0
-        if x in (5,6,57,58) or y in (7,8,55,56):return 14
-        if 15<=x<=49 and 17<=y<=47:
-            if x in (15,16,48,49) or y in (17,18,46,47):return 0
-            if 25<=x<=39 and 25<=y<=38:return 10
-            return 8
-        return 7
     if material=="support":
         if x<7 or x>56:return 0
         if x in (7,8,55,56):return 15
@@ -128,24 +171,33 @@ def glyph_pixel(char,x,y):
     return bitmap[min(6,y*7//64)][min(4,x*5//64)]=="1"
 
 def clean_hud_background(data):
-    """Repaint raw 240x32 picture as quiet 120x32 RGBI status surface."""
+    """Draw just the label strips in the alternate 120 x 32 packed HUD."""
     if len(data)!=60*32:
         raise ValueError("Expected packed 240x32 Tandy status bar")
-    img=bytearray(len(data))
-    for y in range(32):
-        for x in range(120):
-            # black gaps, gray steel frame, quiet black readouts.
-            if y in (0,1,30,31): color=15 if y==1 else 0
-            elif x in (0,1,119):color=0
-            elif x in (38,39,51,52,71,72,91,92):color=0
-            elif y in (3,4) and 6<x<114:color=7
-            else:color=8 if (52<=x<72) else 0
-            idx=y*60+x//2
-            if x%2==0:img[idx]=(img[idx]&15)|(color<<4)
-            else:img[idx]=(img[idx]&240)|color
+    img = bytearray(data)
+    letters = {
+        "A": (2,5,7,5,5), "M": (5,7,7,5,5), "O": (7,5,5,5,7),
+        "H": (5,5,7,5,5), "P": (6,5,6,4,4), "R": (6,5,6,5,5),
+        "S": (7,4,7,1,7),
+    }
+    def put(x, y, color):
+        i = y*60 + x//2
+        shift = 0 if x % 2 else 4
+        img[i] = (img[i] & ~(15 << shift)) | (color << shift)
+    for left, right, label in ((0,18,"AMMO"), (18,37,"HP"),
+                                (37,52,"ARMS"), (67,88,"ARMOR")):
+        origin = left + (right - left - (4*len(label)-1))//2
+        for y in range(23,32):
+            for x in range(left,right):
+                put(x,y,0)
+        for index, letter in enumerate(label):
+            for row, bits in enumerate(letters[letter]):
+                for col in range(3):
+                    if bits & (4 >> col):
+                        put(origin + 4*index + col,25 + row,15)
     return bytes(img)
 
-def outlined_text_patch(original, parser):
+def outlined_text_patch(original, parser, horizontal_anchor="left"):
     """Outline original DOOM word art without destroying its letter shapes.
 
     These UI patches are unlit packed RGBI: keep original ink bytes,
@@ -165,7 +217,10 @@ def outlined_text_patch(original, parser):
                 coord = (x + dx, y + dy)
                 if coord not in original_coords and -2 <= coord[0] < width + 2 and -1 <= coord[1] < height + 1:
                     halo.add(coord)
-    result = bytearray(struct.pack("<hhhh", width+4, height+2, left+2, top+1))
+    # Centered and right-aligned callers already move the origin left when
+    # the patch becomes wider. Compensate only the remaining displacement.
+    shift = {"left": 2, "center": 0, "right": -2}[horizontal_anchor]
+    result = bytearray(struct.pack("<hhhh", width+4, height+2, left+shift, top+1))
     result.extend(bytes(4*(width+4)))
     for col in range(width+4):
         struct.pack_into("<I", result, 8+col*4, len(result))
@@ -199,75 +254,81 @@ MENU_TEXT_NAMES = (
     b"M_NGAME", b"M_OPTION", b"M_LOADG", b"M_SAVEG", b"M_QUITG",
     b"M_NEWG", b"M_SKILL", b"M_JKILL", b"M_ROUGH",
     b"M_HURT", b"M_ULTRA", b"M_NMARE",
+    b"M_OPTTTL", b"M_ENDGAM", b"M_MESSG", b"M_MSGON", b"M_MSGOFF",
+    b"M_ARUN", b"M_GAMMA", b"M_SVOL", b"M_SFXVOL", b"M_MUSVOL",
 )
-INTERMISSION_TEXT_PREFIXES = (b"WIF", b"WIOST", b"WIOBJ")
+INTERMISSION_WORDS = (b"WIENTER", b"WIF", b"WIOSTK", b"WIOSTI", b"WISCRT2",
+                      b"WITIME", b"WIMSTT", b"WIPAR", b"WISUCKS")
 
 
-def recolor_ui_lump(name, original, parse_patch_pixels, raster_patch):
+def recolor_ui_lump(name, original, parse_patch_pixels, raster_patch=None):
     """Do NOT change status bar, its font, face, digits, or message font."""
     name = name.rstrip(b"\0")
-    if name in MENU_TEXT_NAMES or name.startswith(INTERMISSION_TEXT_PREFIXES):
+    if name in (b"WIENTER", b"WIF") or name.startswith(b"WILV0"):
+        return outlined_text_patch(original, parse_patch_pixels, "center")
+    if name == b"WISUCKS":
+        return outlined_text_patch(original, parse_patch_pixels, "right")
+    if name in MENU_TEXT_NAMES or name in INTERMISSION_WORDS:
         return outlined_text_patch(original, parse_patch_pixels)
     return None
 
-def make_sim_wad(classic,wad_lumps,parse_patch_pixels,HEADER,ENTRY):
-    order,lumps=wad_lumps(classic)
-    wall_uses=e1m1_wall_texture_uses(classic,order,lumps)
-    patches={}
-    for name,patch in candidate_patches(lumps):
-        patches.setdefault(name,[]).append(patch)
-    # Shared patches get the look of their highest-frequency texture.
-    targets={}
-    for name,count in sorted(wall_uses.items(),key=lambda z:(-z[1],z[0])):
-        if name not in patches:
-            raise ValueError("E1M1 references unresolvable texture "+name)
-        for patch in patches[name]:
-            if patch not in targets:targets[patch]=(name,count)
-    source=source_codes(lumps.get(b"COLORMAP"))
-    changes={}
-    family_counts={}
-    for patch,(texture,count) in targets.items():
-        if patch not in lumps:raise ValueError("missing patch "+repr(patch))
-        style=sim_material(texture)
-        blob=lumps[patch]
-        if parse_patch_pixels(blob) is None:
-            raise ValueError("Invalid patch "+repr(patch))
-        changes[patch]=raster_patch(blob,lambda x,y,s=style:sim_pixel(s,x,y),
-                                   source,parse_patch_pixels,preserve_coverage=True)
-        family_counts[style]=family_counts.get(style,0)+1
-    changed_ui=[]
-    for key,blob in lumps.items():
-        if key in changes:continue
-        if key in MENU_TEXT_NAMES or key.startswith(INTERMISSION_TEXT_PREFIXES):
-            new=recolor_ui_lump(key,blob,parse_patch_pixels,raster_patch)
-            if new is not None:
-                changes[key]=new
-                changed_ui.append(key.decode("ascii","replace"))
-    # Rebuild IWAD directory preserving original order and game map bytes.
-    result=bytearray(HEADER.size)
-    directory=[]
-    modified=set()
-    for name,off,size in order:
-        key=name.rstrip(b"\0")
-        payload=changes.get(key,classic[off:off+size])
-        if key in changes:modified.add(key)
-        directory.append(ENTRY.pack(len(result),len(payload),name))
+def hangar_demo():
+    """A fixed 96-tic single-player E1M1 camera and movement sequence."""
+    header = bytes((109, 2, 1, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0))
+    # Forward, turn left across the starting room, walk, then pan back.
+    moves = ((24, 25, 0), (16, 0, 4), (32, 25, 0), (24, 0, -4))
+    return header + b"".join(struct.pack("<bbbB", forward, 0, turn, 0) * ticks
+                             for ticks, forward, turn in moves) + b"\x80"
+
+
+def make_sim_wad(classic, wad_lumps, parse_patch_pixels, HEADER, ENTRY):
+    order, lumps = wad_lumps(classic)
+    uses = e1m1_wall_texture_uses(classic, order, lumps)
+    replacements, additions, report = bake_walls(
+        lumps, uses, parse_patch_pixels, source_codes(lumps[b"COLORMAP"]),
+        sim_material, sim_pixel)
+    outlined = []
+    for key, blob in lumps.items():
+        new = recolor_ui_lump(key, blob, parse_patch_pixels)
+        if new is not None:
+            replacements[key] = new
+            outlined.append(key.decode("ascii"))
+
+    # The default ST* assets keep their original bytes and directory indices.
+    if b"STBAR" in lumps:
+        additions[b"SIMBAR"] = clean_hud_background(lumps[b"STBAR"])
+    for digit in range(10):
+        key = ("STGANUM%d" % digit).encode("ascii")
+        if key in lumps:
+            blob = lumps[key]
+            parsed = parse_patch_pixels(blob)
+            if parsed is None:
+                raise ValueError("Invalid HUD digit " + key.decode())
+            bright = bytearray(blob)
+            for offset, value in parsed[2].values():
+                if value:
+                    bright[offset] = 0xee
+            additions[("SIMNUM%d" % digit).encode("ascii")] = bytes(bright)
+    additions[b"SIMDEMO"] = hangar_demo()
+    if additions.keys() & lumps.keys():
+        raise ValueError("SIM resource name collision")
+
+    result = bytearray(HEADER.size)
+    directory = []
+
+    def append(name, payload):
+        directory.append(ENTRY.pack(len(result), len(payload), name))
         result.extend(payload)
-    HEADER.pack_into(result,0,b"IWAD",len(directory),len(result))
+
+    for name, offset, size in order:
+        key = name.rstrip(b"\0")
+        append(name, replacements.get(key, classic[offset:offset+size]))
+    for name, payload in additions.items():
+        append(name, payload)
+    HEADER.pack_into(result, 0, b"IWAD", len(directory), len(result))
     result.extend(b"".join(directory))
-    if not set(changes).issubset(modified):raise ValueError("missing WAD replacements")
-    if sum(family_counts.values())<len(wall_uses):
-        # This is normal: shared wall patches can serve multiple textures.
-        pass
-    return bytes(result),{
-        "e1m1_wall_textures":len(wall_uses),
-        "sidedef_references":sum(wall_uses.values()),
-        "wall_patch_lumps":len(targets),
-        "material_counts":family_counts,
-        "outlined_text_lumps":len(changed_ui),
-        "classic_hud": "preserved",
-        "ui_examples":",".join(changed_ui[:28]),
-        "colormap":"untouched",
-        "maps_and_gameplay":"untouched",
-        "real_tandy_speed":"requires hardware validation",
-    }
+    report.update(e1m1_wall_textures=len(uses), sidedef_references=sum(uses.values()),
+                  outlined_text_lumps=len(outlined), classic_hud="preserved",
+                  optional_hud="-hudcontrast", colormap="untouched",
+                  maps_and_gameplay="untouched", benchmark="SIMDEMO (E1M1, 96 tics)")
+    return bytes(result), report

@@ -390,36 +390,31 @@ Please test the physical inverted-T keys, held movement, release, menus
 and automap. An emulator cannot establish native electrical keyboard
 compatibility.
 
-## E1M1 SIM — full-level simplified graphics + clean UI + fast walls
+## E1M1 SIM on the Tandy 1000
 
-**New easiest command: `DOOM -tand -tex sim`**. The DOS launcher
-accepts `-tand` as Tandy fast video and `-tex` as the full
-`-textures` switch. `sim` loads a new **DOOMTS.WAD** built from
-the untouched Classic baseline (not the noisier Art WAD).
+Run `DOOM -tand -tex sim` for Hangar with 30-column Tandy graphics.
+The level uses 32 wall textures. The pack also supplies the sky and both
+positions of the switch. The wall lights form continuous strips, the
+exit has a single EXIT sign, and the stairs have a continuous leading edge.
+Floors and ceilings use the port's solid-color renderer.
 
-- Replaces **all wall patch resources referenced by E1M1's real
-  SIDEDEFS**, not just the three best-looking materials. Uses broad
-  green UAC plates, brown and gray block masonry, legible black
-  computer displays, heavy metal supports, thick exit-door seams,
-  and clearly recognizable switches.
-- **HUD restored after real-machine feedback:** the original Classic STBAR,
-  ammo/health/armor numbers, labels, face, keys and message glyphs stay
-  unchanged. The Build #32 simplified HUD lost essential DOOM identity.
-  Menu/intermission lettering instead receives a black perimeter while
-  preserving original colors and letter shapes.
-- **Faster walls automatically:** the established opt-in four-row wall
-  sampler is enabled by default in `sim`. To compare the **same**
-  artwork with the older wall sampler, run
-  `DOOM -tand -tex sim -nofastwalls`.
-- Build-time-only conversion: unchanged maps, geometry, original
-  COLORMAP lighting, game logic, sound, and conventional-memory
-  behavior. Classic / Clean / Art / Minimal WADs stay selectable.
-- **Hardware acceptance required:** CI verifies archive and format
-  integrity and launch, not that all screens look great on an actual
-  Tandy CRT or that the new profile is faster at 7 MHz.
+| DOS command | What you see |
+| --- | --- |
+| `DOOM -tand -tex sim` | Simplified Hangar with the Classic HUD |
+| `DOOM -tand -tex sim -hudcontrast` | Bright ammo, health and armor digits, with white labels on black |
+| `DOOM -tand -tex sim -nofastwalls` | The same art with the original wall sampler |
+| `BENCH SIM` | Two runs of the same 96-tic E1M1 demo. Timings go to `SIMFAST.LOG` and `SIMREF.LOG`. |
 
-`SIM.TXT` lists texture and font counts, and the profile can be
-disarmed instantly with `-tex minimal` or `-tex classic`.
+The host bakes each complete wall into one patch. The EX can load its
+columns directly, including walls previously assembled from dozens of
+small patches. The 30-column four-row drawer holds texture, light table
+and framebuffer addresses across the column. The 60-column mode is
+available with `-tandyhi`. `-tex classic` selects the original art.
+
+The Tandy overlays start in 40-column text mode. SIM adds black outlines
+to 40 menu and intermission word graphics, including the level names.
+The brighter HUD is optional. Art shared by later levels also appears
+there when running SIM. `SIM.TXT` lists the affected textures.
 
 ## Experimental fast walls (Bible Phase 2)
 

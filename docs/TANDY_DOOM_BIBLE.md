@@ -157,12 +157,15 @@ If a change merely paints the same number of pixels differently, do not call it 
 
 ## E1M1 full-level SIM profile and shorthand
 
-The opt-in `sim` WAD builds on the visually successful three-material
-Minimal experiment: all E1M1 referenced wall patches use a coherent
-low-noise style, loading/menu/pickup font patches and HUD numerals get
-purpose-designed bitmap glyphs, and the status bar uses a quiet simple
-palette. All art is generated offline. Map data, logic, original
-colormaps, faces, keys and baseline Classic remain unchanged.
+SIM bakes the 32 Hangar wall textures, the sky and the activated switch
+into individual column patches. Paint the complete texture so layers,
+lights and signs retain their scale. Check the union of masked posts
+against the original texture before shipping.
+
+The Classic HUD is the default. The separate `-hudcontrast` option
+uses the original digit silhouettes in amber and four labels at native
+pixel size. The menus and intermission use outlined original lettering.
+Use `BENCH SIM` to time both wall samplers on the same Hangar route.
 
 The public command is **`DOOM -tand -tex sim`** (aliases for
 `-tandy -textures sim`). The existing four-row wall sampler is enabled

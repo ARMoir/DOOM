@@ -547,6 +547,30 @@ void R_DrawColumnSprite(const draw_column_vars_t *dcvars)
 
 
 #if defined VIDEO_MODE_TANDY && defined C_ONLY
+#if BYTES_PER_COLUMN == 2 && defined __WATCOMC__ && defined _M_I86
+// The 30-column overlay stores a double RGBI byte in each scanline.
+// DS:BX addresses the 128 texels, SS:BP the near lighting table in
+// DGROUP, and ES:DI the framebuffer. Keep all three live for the column.
+static void TandyDrawWallGroups(uint16_t step, uint16_t frac, uint16_t rows);
+#pragma aux TandyDrawWallGroups = \
+    "push ds" "push es" "push bp" "push cx" "push si" \
+    "mov bp,colormap" "les di,dest" "lds bx,source" \
+    "shl si,1" "add dx,si" "shl si,1" \
+    "shr cx,1" "shr cx,1" "jcxz wall_tail" \
+    "wall_group:" \
+    "mov al,dh" "shr al,1" "xlat" "xchg bx,bp" "xlat ss:[bx]" "xchg bx,bp" \
+    "mov ah,al" "mov es:[di],ax" "mov es:60[di],ax" \
+    "mov es:120[di],ax" "mov es:180[di],ax" \
+    "add di,240" "add dx,si" "loop wall_group" \
+    "wall_tail:" "pop si" "sub dx,si" "sub dx,si" \
+    "pop cx" "and cx,3" "jcxz wall_done" \
+    "wall_row:" \
+    "mov al,dh" "shr al,1" "xlat" "xchg bx,bp" "xlat ss:[bx]" "xchg bx,bp" \
+    "mov ah,al" "mov es:[di],ax" "add di,60" "add dx,si" "loop wall_row" \
+    "wall_done:" "pop bp" "pop es" "pop ds" \
+    parm [si] [dx] [cx] modify [ax bx cx dx si di];
+#endif
+
 /* Experimental wall-only four-row quantization. Source, lighting and
  * output packing match the original path, with one representative
  * midpoint sample per four output rows. No new memory allocation.
@@ -558,6 +582,12 @@ static void R_DrawTandyFastWall(const draw_column_vars_t *dcvars)
     uint16_t step = dcvars->fracstep;
     uint16_t frac = (dcvars->texturemid >> COLEXTRABITS) +
                     (dcvars->yl - CENTERY) * step;
+#if BYTES_PER_COLUMN == 2 && defined __WATCOMC__ && defined _M_I86
+    source = dcvars->source;
+    colormap = dcvars->colormap;
+    dest = _s_screen + dcvars->yl * PACKED_STRIDE + dcvars->x * BYTES_PER_COLUMN;
+    TandyDrawWallGroups(step, frac, n);
+#else
     const uint8_t __far* tex = dcvars->source;
     const uint8_t* light = dcvars->colormap;
     uint8_t __far* out = _s_screen +
@@ -593,6 +623,7 @@ static void R_DrawTandyFastWall(const draw_column_vars_t *dcvars)
         out += PACKED_STRIDE;
         frac = (uint16_t)(frac + step);
     }
+#endif
 }
 #endif
 

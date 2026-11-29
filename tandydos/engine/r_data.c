@@ -134,7 +134,7 @@ static void R_LoadTexture(int16_t texture_num)
     texpatch_t __far* patch = texture->patches;
     const mappatch_t __far* mpatch = mtexture->patches;
 
-    texture->overlapped = false;
+    texture->column_data_offset = 3;
 
     //Skip to list of names.
     pnames += 4;
@@ -146,6 +146,11 @@ static void R_LoadTexture(int16_t texture_num)
 
         char pname[8];
         _fmemcpy(pname, &pnames[mpatch->patch * 8], sizeof(pname));
+#if defined VIDEO_MODE_TANDY
+        // SIMC patches have a full wrap period before each normal masked post chain.
+        if (texture->patchcount == 1 && !strncmp(pname, "SIMC", 4))
+            texture->column_data_offset = -128;
+#endif
 
         patch->patch_num   = W_GetNumForName(pname);
         patch->patch_width = V_NumPatchWidthDontCache(patch->patch_num);
@@ -173,12 +178,12 @@ static void R_LoadTexture(int16_t texture_num)
 
             if (r1 > l2 && l1 < r2)
             {
-                texture->overlapped = true;
+                texture->column_data_offset = 0;
                 break;
             }
         }
 
-        if (texture->overlapped)
+        if (texture->column_data_offset == 0)
             break;
     }
 

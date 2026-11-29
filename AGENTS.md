@@ -35,6 +35,20 @@ Before *any* new graphical, keyboard or performance change, read the register an
 
 ## Bug-fix register — do not repeat these mistakes
 
+### 2026-11-29 — Hangar composite walls, clipped stair art and switch states
+
+- The reported EX staircase photo prompted a check of the shipped E1M1 data. The previous generator repainted each component at its own scale. This made a 64-placement light repeat a tiny button, gave EXITSIGN door art, drew a separate lip on both halves of STEP6, and missed SW2STRTN when the switch changed state. The photo alone cannot establish a missing map face.
+- `sim_walls.py` assembles the original patch coverage, including negative offsets and cutouts. `sim_episode.py` paints each texture in its own coordinate system. The 32 mapped walls, activated switch and sky now need 34 single-patch definitions for 157 former placements. Existing texture IDs and logical heights still control pegging. Shared texture IDs also use the new art elsewhere in SIM.
+- The opaque drawer indexes 128 source rows even on an eight-row riser. `SIMC` lumps supply a complete tiled period immediately before each ordinary post chain. Masked walls use the original post lengths and holes. `SIMW` uses ordinary full-height posts. In `r_data` and `r_draw` the signed byte that selects a direct column replaces the previous overlap flag. Identical columns share storage. The release-data check compares every original map lump, all texture IDs, each opacity mask and the full sampler address range.
+- The 30-column Watcom FastWalls loop in `i_vcga.c` holds both source segments and the output pointer across four-row groups. It removes the per-group 16-bit color multiplication and keeps the C sampler's midpoint and exact tail. At four Hangar tics the complete framebuffers matched the C reference byte for byte. Three paired DOSBox-X runs at 3,000 fixed cycles returned 365 versus 358 realtics for 96 gametics (9.205 versus 9.385 FPS) against `82cc409b`.
+- Compare `DOOM -tand -tex sim` with `-nofastwalls` at the first staircase and the exit switch. Use `BENCH SIM` for repeatable E1M1 timings. Select `-tex classic` for the original wall set. The real EX still needs a new staircase photo and timings.
+
+### 2026-11-29 — Tandy loading, menu, intermission and HUD readability
+
+- Previous EX photos showed difficult text and missing status labels. Startup forced 80-column text with a low-contrast banner. SIM's outline list skipped the level names, entering caption, options and several results labels. Expanding a centered patch also moved its original ink left.
+- `i_main.c` and `d_main.c` provide 40-column Tandy startup and shorter progress lines. `sim_episode.py` outlines 40 menu/intermission words and accounts for the engine's left, center and right anchors. `-hudcontrast` selects separate bright digit patches and native label strips at load time in `st_stuff.c`. The original ST assets remain the default. The face, keys, digit dimensions and positions retain their original data or geometry.
+- The source suite, packaged-WAD audit and 29 DOSBox-X smoke runs passed locally. The stock demo runs on E1M7, so the release suite also runs a fixed 96-tic E1M1 sequence in 30-column, 60-column and original-sampler modes. Four emulator captures showed the optional HUD changes confined to the status bar. On the EX compare both HUDs, open Load Game, and finish Hangar to check the results text. Omit `-hudcontrast` for the original HUD.
+
 ### 2026-11-29 — E1M1 stair risers incorrectly depicted as switches (**source fix committed; physical validation pending**)
 - **Symptom:** Physical Tandy EX screenshot shows disconnected green/gray/black shapes at what appears to be the stairway. User reports some gray surfaces seem absent. It is **not yet proven** that any map polygon fails to render.
 - **Confirmed defect:** `tandydos/sim_episode.py:sim_material()` classified any texture containing `STEP` as `switch`, causing DOOM stair-riser material to use a big button/control-panel graphic rather than a stair edge. Other gray surfaces had too little contrast against flat gray floors/ceilings.

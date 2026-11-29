@@ -62,6 +62,7 @@
 #include <string.h>
 
 
+#if !defined VIDEO_MODE_TANDY
 static void tprintf(void)
 {
 	union REGS regs;
@@ -84,13 +85,18 @@ static void tprintf(void)
 
 	printf("\n");
 }
+#endif
 
 
 int main(int argc, char **argv)
 {
+#if defined VIDEO_MODE_TANDY
+	I_SetScreenMode(1);  // 40-column color text on the EX CRT.
+	puts("DOOM / Tandy 1000");
+#else
 	I_SetScreenMode(3);
-
 	tprintf();
+#endif
 
 	D_DoomMain(argc, argv);
 	return 0;

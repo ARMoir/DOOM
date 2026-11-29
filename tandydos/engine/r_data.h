@@ -66,7 +66,8 @@ typedef struct
   // CPhipps - end of additions
   int16_t width, height;
 
-  uint8_t overlapped;
+  // 0 needs compositing, +3 reads post pixels, -128 reads a baked SIM column.
+  int8_t column_data_offset;
   uint8_t patchcount;      // All the patches[patchcount] are drawn
   texpatch_t patches[1]; // back-to-front into the cached texture.
 } texture_t;

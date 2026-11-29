@@ -40,9 +40,9 @@ TESTS = (
 )
 
 
-def run_demo(emulator, game, machine, switch, selected, audio, quick=True):
+def run_demo(emulator, game, machine, switch, selected, audio, quick=True, demo="demo3",
+             cycles=50000):
     # Keep CI bounded. Real 7 MHz timings must be tested on actual hardware.
-    cycles = 50000
     options = "-quick" if quick else ""
     # Keep the guest mount writable for DOS redirection and isolated per run.
     with tempfile.TemporaryDirectory(prefix="doom-test-") as suffix:
@@ -69,7 +69,7 @@ nosound=true
 mount c "{game}"
 mount d "{temp}"
 c:
-DOOM {switch} -timedemo demo3 {options} -noems -noxms > D:\\DEMO.LOG
+DOOM {switch} -timedemo {demo} {options} -noems -noxms > D:\\DEMO.LOG
 if not errorlevel 1 echo OK>D:\\PASS.TXT
 exit
 """, encoding="ascii")
@@ -86,7 +86,7 @@ exit
         log = (temp / "DEMO.LOG").read_text(encoding="cp437", errors="replace")
         print(f"{switch}, DOSBox-X fixed {cycles}\n{log}", flush=True)
         match = re.search(r"Timed (\d+) gametics in (\d+) realtics = [\d.]+ frames per second", log)
-        expected = 96 if quick else 2134
+        expected = 96 if quick or demo == "simdemo" else 2134
         if (not (temp / "PASS.TXT").exists() or not match or
                 int(match[1]) != expected or int(match[2]) < 1 or
                 "Video: " + selected not in log or audio not in log):
@@ -106,3 +106,10 @@ if __name__ == "__main__":
               for machine, switch, selected, audio in TESTS]
     if len(set(counts)) != 1:
         raise SystemExit(f"Gameplay tic count differed by adapter: {counts}")
+    # The original DEMO3 exercises E1M7. Load the actual Hangar assets too.
+    for switch, video in (("-tand -tex sim -hudcontrast", "fast"),
+                          ("-tand -tex sim -nofastwalls", "fast"),
+                          ("-tandyhi -tex sim", "detail")):
+        run_demo(args.emulator.resolve(), args.game.resolve(), "tandy", switch,
+                 "Tandy 16-color (" + video + ") (forced)", "Tandy PSG",
+                 quick=False, demo="simdemo")

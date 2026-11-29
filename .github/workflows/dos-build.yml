@@ -61,6 +61,9 @@ jobs:
       - name: Prepare the shareware episode and the CompactFlash directory
         run: python tandydos/prepare.py --bin build/exe --out build/DOOMDOS
 
+      - name: Verify the packaged Hangar textures and original map data
+        run: python tandydos/tests/verify_sim_wad.py build/DOOMDOS
+
       - name: Smoke-test DOS auto/forced video and Tandy/PC audio modes
         run: python tandydos/smoke.py --emulator .dos-tools/dosbox/mingw-build/mingw-sdl2/dosbox-x.exe --game build/DOOMDOS
 

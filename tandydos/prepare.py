@@ -530,6 +530,8 @@ def prepare(output, binaries, archives, modes):
                 (stage / "SIM.TXT").write_text(
                     "TANDY E1M1 - SIM MODE\n"
                     "DOOM -tand -tex sim\n"
+                    "DOOM -tand -tex sim -hudcontrast (bright HUD digits and labels)\n"
+                    "BENCH SIM (96 tics in Hangar with both wall samplers)\n"
                     "DOOM -tand -tex sim -nofastwalls (benchmark reference)\n"
                     + "\n".join(f"{k}: {v}" for k,v in
                                 sorted(sim_report.items())) + "\n",

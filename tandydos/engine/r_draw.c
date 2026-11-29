@@ -1925,7 +1925,7 @@ static const byte __far* R_ComposeColumn(const int16_t texture, const texture_t 
 
 static void R_DrawSegTextureColumn(const texture_t __far* tex, int16_t texture, int16_t texcolumn, draw_column_vars_t* dcvars)
 {
-    if (!tex->overlapped)
+    if (tex->column_data_offset)
     {
         int16_t patch_num;
         int16_t x_c;
@@ -1938,7 +1938,7 @@ static void R_DrawSegTextureColumn(const texture_t __far* tex, int16_t texture, 
         {
             const column_t __far* column = (const column_t __far*) ((const byte __far*)patch + (uint16_t)patch->columnofs[x_c]);
 
-            dcvars->source = (const byte __far*)column + 3;
+            dcvars->source = (const byte __far*)column + tex->column_data_offset;
             R_DrawColumnWall(dcvars);
             Z_ChangeTagToCache(patch);
         }

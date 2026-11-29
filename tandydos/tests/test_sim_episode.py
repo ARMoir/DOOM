@@ -66,9 +66,20 @@ class TestSim(unittest.TestCase):
         old=wad_lumps(src)[1];new=wad_lumps(out)[1]
         self.assertEqual(report["e1m1_wall_textures"],3)
         for k in (b"COLORMAP",b"E1M1",b"THINGS",b"LINEDEFS",
-                  b"SIDEDEFS",b"DEMO1",b"TITLEPIC",b"PISGA0",b"PNAMES",b"TEXTURE1"):
+                  b"SIDEDEFS",b"DEMO1",b"TITLEPIC",b"PISGA0",b"BRWP",b"BRGP",b"STAP"):
             self.assertEqual(old[k],new[k],k)
+        self.assertEqual(new[b"PNAMES"][4:len(old[b"PNAMES"])], old[b"PNAMES"][4:])
+        self.assertEqual(new[b"TEXTURE1"][:4], old[b"TEXTURE1"][:4])
+        self.assertEqual([n for n,_,_ in wad_lumps(out)[0]][:len(expanded)],
+                         [n for n,_,_ in wad_lumps(src)[0]])
         self.assertEqual(old[b"STBAR"],new[b"STBAR"])
         self.assertEqual(old[b"STCFN065"],new[b"STCFN065"])
         self.assertNotEqual(old[b"M_NEWG"],new[b"M_NEWG"])
+    def test_centered_and_right_aligned_words_keep_their_ink_position(self):
+        old = patch()
+        width = struct.unpack_from("<h", old)[0]
+        for name, alignment in ((b"WILV00",2),(b"WIENTER",2),(b"WIF",2),(b"WISUCKS",1)):
+            out = recolor_ui_lump(name, old, parse_patch_pixels)
+            new_width, _, left, _ = struct.unpack_from("<hhhh", out)
+            self.assertEqual((320 - width)//alignment, (320 - new_width)//alignment - left + 2)
 if __name__=="__main__": unittest.main()

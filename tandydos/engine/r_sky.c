@@ -45,6 +45,7 @@ int16_t skyflatnum;
 #endif
 
 static int16_t skypatchnum;
+static int8_t skydataoffset;
 static uint16_t skywidthmask;
 
 
@@ -88,7 +89,7 @@ void R_DrawSky(draw_column_vars_t *dcvars)
 
 		const column_t __far* column = (const column_t __far*) ((const byte __far*)skypatch + (uint16_t)skypatch->columnofs[xc]);
 
-		dcvars->source = (const byte __far*)column + 3;
+		dcvars->source = (const byte __far*)column + skydataoffset;
 		R_DrawColumnWall(dcvars);
 	}
 }
@@ -161,6 +162,7 @@ void R_InitSky(void)
 	int16_t skytexture = R_CheckTextureNumForName("SKY1");
 	const texture_t __far* tex = R_GetTexture(skytexture);
 	skypatchnum  = tex->patches[0].patch_num;
+	skydataoffset = tex->column_data_offset ? tex->column_data_offset : 3;
 	skywidthmask = tex->widthmask;
 
 #if !defined FLAT_SPAN

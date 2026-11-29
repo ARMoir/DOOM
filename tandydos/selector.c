@@ -119,7 +119,8 @@ static void help(void)
     puts("  -textures/-tex classic / clean / art / minimal / sim");
     puts("  -nofastwalls   Disable default fast walls in sim mode");
     puts("  Example: DOOM -tand -tex sim");
-    puts("  -fastwalls     4-row wall sampling (requires -textures minimal)");
+    puts("  -fastwalls     4-row wall sampling in minimal or sim");
+    puts("  -hudcontrast   Bright digits and labels in Tandy sim");
     puts("  -ambient       Enable optional short PSG demo music");
     puts("  -nomusic       Sound effects only (default)");
     puts("  -nosfx         Disable effects; use -ambient for music");
@@ -136,6 +137,7 @@ int main(int argc, char **argv)
     const char *overlay, *wad;
     const char *launch_args[MAX_ARGS + 1];
     int i, count = 1, detect_only = 0, texture_mode = 0, fastwalls = 0, no_fastwalls = 0;
+    int hudcontrast = 0;
     FILE *fp;
 
     for (i = 1; i < argc; ++i) {
@@ -181,6 +183,7 @@ int main(int argc, char **argv)
         }
         if (same(arg, "-fastwalls")) fastwalls = 1;
         if (same(arg, "-nofastwalls")) no_fastwalls = 1;
+        if (same(arg, "-hudcontrast")) hudcontrast = 1;
         if (count >= MAX_ARGS) {
             fputs("Too many DOOM command-line arguments.\n", stderr);
             return 2;
@@ -204,6 +207,9 @@ int main(int argc, char **argv)
     }
     if (texture_mode && selected != VIDEO_TANDY && selected != VIDEO_TANDY_HI) {
         fputs("Experimental textures require Tandy graphics.\n",stderr); return 2;
+    }
+    if (hudcontrast && texture_mode != 4) {
+        fputs("-hudcontrast requires -tex sim.\n", stderr); return 2;
     }
     overlay = overlay_for(selected);
     wad = texture_mode == 4 ? "DOOMTS.WAD" :

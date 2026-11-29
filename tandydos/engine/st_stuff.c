@@ -707,12 +707,21 @@ static void ST_loadData(void)
     int8_t  i, facenum;
     char namebuf[9];
 
-    statusbarnum = W_GetNumForName("STBAR");
+    const char *bar = "STBAR";
+    const char *digits = "STGANUM%d";
+#if defined VIDEO_MODE_TANDY
+    if (M_CheckParm("-hudcontrast"))
+    {
+        bar = "SIMBAR";
+        digits = "SIMNUM%d";
+    }
+#endif
+    statusbarnum = W_GetNumForName(bar);
 
     // Load the numbers, tall and short
     for (i=0;i<10;i++)
     {
-		sprintf(namebuf, "STGANUM%d", i); //Special GBA Doom II Red Numbers ~Kippykip
+        sprintf(namebuf, digits, i);
         tallnum[i] = W_GetNumForName(namebuf);
 
         sprintf(namebuf, "STYSNUM%d", i);
