@@ -26,6 +26,7 @@
 #include <conio.h>
 #include <dos.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "compiler.h"
 
@@ -61,6 +62,12 @@ extern const int16_t CENTERY;
 
 static uint8_t __far* _s_screen;
 static uint8_t __far* videomemory;
+#if defined VIDEO_MODE_TANDY
+static uint8_t tandy_fastwalls;
+extern int myargc;
+extern char **myargv;
+extern int M_CheckParm(char *check);
+#endif
 
 
 void I_ReloadPalette(void)
@@ -261,6 +268,12 @@ void I_InitGraphicsHardwareSpecificCode(void)
 		I_Error("Tandy mode 08h unavailable. Run DOOMCGA on this adapter.");
 	}
 	I_SetTandyRGBIPalette();
+    {
+        int n = M_CheckParm("-textures");
+        tandy_fastwalls = (M_CheckParm("-fastwalls") != 0 &&
+                          n > 0 && n + 1 < myargc &&
+                          stricmp(myargv[n+1], "minimal") == 0);
+    }
 #else
 	videocard = I_DetectVideoCard();
 	I_SetScreenMode(4);
@@ -529,9 +542,67 @@ void R_DrawColumnSprite(const draw_column_vars_t *dcvars)
 }
 
 
+#if defined VIDEO_MODE_TANDY && defined C_ONLY
+/* Experimental wall-only four-row quantization. Source, lighting and
+ * output packing match the original path, with one representative
+ * midpoint sample per four output rows. No new memory allocation.
+ * All other visuals use their original render functions.
+ */
+static void R_DrawTandyFastWall(const draw_column_vars_t *dcvars)
+{
+    int16_t n = (dcvars->yh - dcvars->yl) + 1;
+    uint16_t step = dcvars->fracstep;
+    uint16_t frac = (dcvars->texturemid >> COLEXTRABITS) +
+                    (dcvars->yl - CENTERY) * step;
+    const uint8_t __far* tex = dcvars->source;
+    const uint8_t* light = dcvars->colormap;
+    uint8_t __far* out = _s_screen +
+        dcvars->yl * PACKED_STRIDE + dcvars->x * BYTES_PER_COLUMN;
+    while (n >= 4)
+    {
+        const uint16_t middle = (uint16_t)(frac + (uint16_t)(step * 2u));
+        const uint8_t color = light[tex[middle >> COLBITS]];
+#if BYTES_PER_COLUMN == 2
+        const uint16_t both = (uint16_t)color * 0x101u;
+        *(uint16_t __far*)out = both; out += PACKED_STRIDE;
+        *(uint16_t __far*)out = both; out += PACKED_STRIDE;
+        *(uint16_t __far*)out = both; out += PACKED_STRIDE;
+        *(uint16_t __far*)out = both; out += PACKED_STRIDE;
+#else
+        *out = color; out += PACKED_STRIDE;
+        *out = color; out += PACKED_STRIDE;
+        *out = color; out += PACKED_STRIDE;
+        *out = color; out += PACKED_STRIDE;
+#endif
+        frac = (uint16_t)(frac + (uint16_t)(step * 4u));
+        n -= 4;
+    }
+    /* Exact remaining rows; preserve edge clipping and small spans. */
+    while (n-- > 0)
+    {
+        uint8_t color = light[tex[frac >> COLBITS]];
+#if BYTES_PER_COLUMN == 2
+        *(uint16_t __far*)out = (uint16_t)color * 0x101u;
+#else
+        *out = color;
+#endif
+        out += PACKED_STRIDE;
+        frac = (uint16_t)(frac + step);
+    }
+}
+#endif
+
 void R_DrawColumnWall(const draw_column_vars_t *dcvars)
 {
-	R_DrawColumnSprite(dcvars);
+#if defined VIDEO_MODE_TANDY && defined C_ONLY
+    if (tandy_fastwalls)
+    {
+        if (dcvars->yh >= dcvars->yl)
+            R_DrawTandyFastWall(dcvars);
+        return;
+    }
+#endif
+    R_DrawColumnSprite(dcvars);
 }
 
 

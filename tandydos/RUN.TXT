@@ -145,3 +145,11 @@ DOOM -tandyhi -textures minimal Same diagnostic, 60-column detail
 DOOMTM.WAD is additional; Classic/Clean/Art are unchanged.
 This tests real CRT wall color/contrast, NOT a new fast renderer.
 See MINIMAL.TXT and docs/TANDY_DOOM_BIBLE.md for acceptance rules.
+
+OPT-IN TANDY FAST WALL SAMPLER:
+  DOOM -tandy -textures minimal -fastwalls
+  DOOM -tandyhi -textures minimal -fastwalls
+  DOOM -tandy -textures minimal     (baseline original sampler)
+Samples one source texel and lighting value per four rendered wall rows,
+trading some vertical detail for fewer memory reads. NOT an FPS claim.
+Omit -fastwalls to revert. Classic/Clean/Art/HUD/gun remain untouched.

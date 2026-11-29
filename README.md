@@ -358,6 +358,23 @@ animation. The tests validate all generated DOOM patch posts and
 that the underlying sprite anchors stay identical.
 
 
+## Experimental fast walls (Bible Phase 2)
+
+Run `DOOM -tandy -textures minimal -fastwalls` and compare it with
+`DOOM -tandy -textures minimal` on your real Tandy EX.
+
+The opt-in wall-only renderer samples the source texture and colormap
+**once per four output scanlines**, filling the four packed rows with the
+same RGBI color. This removes up to three source/lighting lookups per
+four wall rows, at the expense of vertical texture detail. It doesn't
+alter the BSP, level geometry, clipping, sprites, guns, HUD, flats,
+lighting tables or audio. It adds no large buffers or dependencies.
+
+`-fastwalls` requires `-textures minimal`; it does not affect Classic
+or Art. The existing sampler remains the default. The new code may or
+may not increase total FPS: measure with timedemo on the real V20 and
+inspect walls in motion. DOSBox smoke tests only establish functionality.
+
 ## New: Minimal Tandy wall diagnostic (Bible Phase 1)
 
 **Before rewriting any more graphics, test three known E1M1 materials on the physical Tandy.**

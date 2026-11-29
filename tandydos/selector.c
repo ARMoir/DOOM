@@ -116,6 +116,7 @@ static void help(void)
     puts("  -detect        Report detected mode and exit");
     puts("  -sound MODE    auto / tandy / pc (independent of video)");
     puts("  -textures MODE classic / clean / art / minimal (Tandy only)");
+    puts("  -fastwalls     4-row wall sampling (requires -textures minimal)");
     puts("  -ambient       Enable optional short PSG demo music");
     puts("  -nomusic       Sound effects only (default)");
     puts("  -nosfx         Disable effects; use -ambient for music");
@@ -131,7 +132,7 @@ int main(int argc, char **argv)
     enum video_mode detected, selected, parsed;
     const char *overlay, *wad;
     const char *launch_args[MAX_ARGS + 1];
-    int i, count = 1, detect_only = 0, texture_mode = 0;
+    int i, count = 1, detect_only = 0, texture_mode = 0, fastwalls = 0;
     FILE *fp;
 
     for (i = 1; i < argc; ++i) {
@@ -174,6 +175,7 @@ int main(int argc, char **argv)
             launch_args[count++] = argv[i];
             continue;
         }
+        if (same(arg, "-fastwalls")) fastwalls = 1;
         if (count >= MAX_ARGS) {
             fputs("Too many DOOM command-line arguments.\n", stderr);
             return 2;
@@ -189,6 +191,11 @@ int main(int argc, char **argv)
         if (selected != detected)
             printf("Override: %s\n", mode_name(selected));
         return 0;
+    }
+    if (fastwalls && (texture_mode != 3 ||
+                      (selected != VIDEO_TANDY && selected != VIDEO_TANDY_HI))) {
+        fputs("-fastwalls requires Tandy mode and -textures minimal.\n",stderr);
+        return 2;
     }
     if (texture_mode && selected != VIDEO_TANDY && selected != VIDEO_TANDY_HI) {
         fputs("Experimental textures require Tandy graphics.\n",stderr); return 2;
@@ -217,6 +224,7 @@ int main(int argc, char **argv)
         printf("Textures: %s\n", texture_mode == 3 ? "minimal" :
                (texture_mode == 2 ? "art" :
                 (texture_mode == 1 ? "clean" : "classic")));
+    if (fastwalls) puts("Fast walls: 4-row grouped texture sampling");
     fflush(stdout);
     /* DOS MZ loader will recognize the executable header inside .OVL. */
     execv(overlay, launch_args);
