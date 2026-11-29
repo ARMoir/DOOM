@@ -384,10 +384,11 @@ the untouched Classic baseline (not the noisier Art WAD).
   green UAC plates, brown and gray block masonry, legible black
   computer displays, heavy metal supports, thick exit-door seams,
   and clearly recognizable switches.
-- **HUD and text pass:** quiet industrial STBAR background; hand-made
-  5×7 white/yellow/red character patches for messages and status digits;
-  reduced-color menu and intermission lettering. It retains Doomguy's
-  face and all HUD widget positions.
+- **HUD restored after real-machine feedback:** the original Classic STBAR,
+  ammo/health/armor numbers, labels, face, keys and message glyphs stay
+  unchanged. The Build #32 simplified HUD lost essential DOOM identity.
+  Menu/intermission lettering instead receives a black perimeter while
+  preserving original colors and letter shapes.
 - **Faster walls automatically:** the established opt-in four-row wall
   sampler is enabled by default in `sim`. To compare the **same**
   artwork with the older wall sampler, run

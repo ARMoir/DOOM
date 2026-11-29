@@ -166,3 +166,7 @@ TANDY ORIGINAL KEYBOARD:
 The dedicated inverted-T arrow cluster now works: UP=29, LEFT=2B,
 DOWN=4A, RIGHT=4E (hex). Standard keypad 8/4/2/6 also works.
 Test press/release in-game and menus on a physical EX.
+
+SIM HUD CORRECTION: original Classic status bar/labels/digits are back.
+Menu/intermission title word-art now retains original colors and has a
+black border for CRT contrast. Game world and fast wall mode unchanged.

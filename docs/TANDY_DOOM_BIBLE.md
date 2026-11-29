@@ -181,3 +181,14 @@ map both press and release to existing DOOM directional events.
 Do not change PC/XT grave/backslash behavior or input responsiveness.
 Test on original EX keyboard in menus, automap and in-game, especially
 key releases to avoid stuck movement. Emulator smoke cannot prove this.
+
+## Real CRT feedback: restore Classic HUD and outline words
+
+After Build #33, photos showed SIM's replacement HUD removed readable
+DOOM status labels and corrupted the numeral style. Also the menu and
+intermission word-art was uniformly yellow and lacked separation from
+colorful backgrounds. The revised SIM profile MUST preserve original
+STBAR and ST* HUD font/face/key assets untouched. It adds a black outline
+to the original menu/intermission word-art while retaining original ink,
+position and transparent background. Keep the speed and world artwork;
+never call CRT readability verified based solely on emulator tests.
