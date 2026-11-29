@@ -1,5 +1,8 @@
 # DOOM for the Tandy 1000 EX
 
+> **TANDY DOOM BIBLE — REQUIRED READING FOR CONTRIBUTORS & AI AGENTS**  
+> **[Read the design bible](docs/TANDY_DOOM_BIBLE.md)** and **[root agent instructions](AGENTS.md)** before modifying Tandy graphics, renderer, input or audio. Our direction is **“Less texture. More DOOM. Faster on real Tandy hardware.”** Prioritize radical visual simplicity, gameplay identity and real ~7 MHz V20 responsiveness over VGA fidelity. Passing emulator tests alone is **not** proof of visual quality or real hardware speed.
+
 This fork builds single-player DOOM Episode 1 for real-mode DOS on an 8088, 8086 or NEC V20. On a Tandy 1000 EX with 640 KB installed, run **`DOOM`** and keep `DOOMT16.WAD` in the game directory. The new 8086 launcher detects VGA, then native Tandy RGBI video, otherwise falls back to CGA; `DOOM -tandy` forces the preferred 16-color Tandy renderer. The game includes monsters, weapons, the automap and PC speaker effects.
 
 Download the newest **DOOM-DOS.zip** from [GitHub Releases](https://github.com/ARMoir/DOOM/releases/latest), unzip it to a single directory on the CompactFlash card, and run **`DOOM`**. The release contains one launchable `DOOM.EXE` and four internal `.OVL` renderer programs; DOS loads just the one it needs so the launcher does not remain in conventional memory. Each push to `master` compiles the selector and all four renderers, tests the automatic and manual display choices with **96-tic smoke tests** in DOSBox-X, and publishes a new downloadable DOS release. Only after the new ZIP is confirmed does the workflow delete older releases and obsolete DOOM-DOS Actions artifacts. For the longer emulator check, use `python tandydos/smoke.py --emulator PATH --game DIRECTORY --full`.

@@ -1,0 +1,156 @@
+# The Tandy DOOM Bible
+
+**Status:** Project charter and acceptance criteria for human developers and AI agents.  
+**Target:** Real Tandy 1000 EX, 640 KB, ~7 MHz NEC V20, real-mode DOS, 16-color RGBI, Tandy PSG.  
+**Agent entry point:** [AGENTS.md](../AGENTS.md).  
+**Slogan: LESS TEXTURE. MORE DOOM. FASTER ON REAL TANDY HARDWARE.**
+
+## 1 — Mission
+
+**Make a version of DOOM that the Tandy can dominate, rather than squeeze 1993 VGA texture density into hardware that cannot express it.** The goal is a deliberately sparse, readable, coherent, atmospheric game with DOOM's familiar level layouts and mechanics, not a graphical-tech-demo or a Wolfenstein clone.
+
+The uploaded low-complexity FPS demonstration is the *level of abstraction* to aspire to, not an asset or engine to copy. The original DOOM game's **gameplay, atmosphere and signposting matter far more than microscopic decoration**.
+
+Priorities, highest first:
+1. Correct gameplay and immediately responsive controls.
+2. Readability of geometry, enemies, pickups and interactive cues **while moving**.
+3. Consistent speed and input-to-frame latency on the physical ~7 MHz V20.
+4. Strong DOOM identity and purposeful 16-color industrial art.
+5. Pixel-level resemblance to original VGA/EGA artwork (least important).
+
+## 2 — The DOOM identity contract
+
+The simplification is successful ONLY if players still recognize:
+
+| DOOM feature | Non-negotiable meaning |
+| --- | --- |
+| E1M1 and later levels | Real map layouts, stairs, rooms, corners, progression and secrets |
+| Doors, lifts, switches, exits | Strong frames, central seams, special exit/activation cues |
+| Locked/keyed progression | Unique keys/locks easily differentiated from normal doors |
+| UAC computer/tech panels | One to three bold screen blocks, recognizable machine silhouette |
+| Hazardous nukage | Green/toxic identity distinct from walkable floors |
+| Brown, gray, green, metal walls | Distinct materials; no universal green texture replacement |
+| Enemies and weapon fire | Silhouettes, actions and feedback recognized instantly |
+| Pistol/shotgun and other guns | Dark central gun shape, a few light metallic edges, readable animation |
+| Medkits, ammo, armor | Immediately readable shapes and color, even at low effective resolution |
+| HUD | Large legible health/ammo/armor/status numbers and recognizable DOOM face |
+| Light/dark/depth | Clear spatial mood, readable room boundaries |
+
+**Simplify representation, never remove gameplay meaning.**
+
+## 3 — Art direction: radical simplicity, still DOOM
+
+- **Silhouette first.** At the game's effective 30-column fast-mode detail, objects must be recognizable before internal detailing is visible.
+- **A wall is a shape, not a noise field.** Prefer one to four large geometric forms per texture; never rely on tiny scratches, speckles, or dense checkerboarding.
+- **Color budget:** Prefer two to four dominant RGBI colors per wall material, with at most one or two small accents. This is an art goal, not a hard file limit.
+- **Strong silhouettes and thick edges.** Use clearly separated dark joints, light rim edges and broad planes.
+- **Hierarchy:** Ordinary walls/floors are QUIET, while doors, exit signs, switches, enemies, pickups and danger cues are LOUD.
+- **Materials remain distinct:** Gray steel, deep green UAC plates, brown brick, dark voids, poison green, selective yellow/red hazard cues.
+- **Avoid:** rainbow static, noisy repeated stripes, accidental grid/checkerboard, small alternating RGBI nibble patterns, busy EGA dithering, generic random pixel textures.
+- **Prioritize the CRT.** Art that looks good zoomed in on a desktop but becomes color static at 30 or 60 projected columns is a failure.
+
+### Suggested hardware RGBI roles
+
+| Role | RGBI colors (hardware indices) |
+| --- | --- |
+| Dark line/seam | black 0, dark gray 8 |
+| Gray industrial body | grays 7/8, white 15 sparingly |
+| Green tech body | dark green 2, bright green 10 for indicators |
+| Brown industrial body | brown 6, dark gray 8, yellow 14 sparingly |
+| Screens/active machinery | black 0 with green 10 or cyan 11 selectively |
+| Door/exit/danger accents | yellow 14 or red 4/12, not everywhere |
+| Nukage | green 2/10 with a clean high-contrast boundary |
+| Health/armor | white/red 15/12, green 2/10, blue 1/9 |
+
+**Crucial renderer caveat:** a texture's source byte can be an **8-bit EGA color-pair index**, not the final Tandy 4-bit color. Verify the source-pixel → light COLORMAP → packed RGBI nibble → framebuffer path. Global colormap averaging previously destroyed contrast. Do NOT blindly write a desired RGBI nibble into arbitrary source patch pixels.
+
+## 4 — Asset budgets and concrete designs
+
+| Element | Minimal Tandy design | Preserve |
+| --- | --- | --- |
+| Main tech wall | 1–2 broad slabs, one heavy black join, one pale edge | DOOM UAC techbase |
+| Brown/gray wall | 2–3 huge blocks with staggered joints | Material/room distinction |
+| Computer bank | 1–3 large colored monitor rectangles with thick frame | UAC computers |
+| Ordinary door | Large metal halves, dark center seam | Opens, not decorative |
+| Exit door | Thick frame, bold unique sign/light | Important exit |
+| Support/trim | Dark post or heavy gray pillar | Depth and landmarks |
+| Hazard | Clear green toxic plane and contrasting boundary | Dangerous vs safe |
+| Floor/ceiling | Mostly solid; no checkerboard wallpaper | Space and level changes |
+| Pistol | Dark muzzle/slide + 1–2 metal highlights and broad glove | DOOM weapon identity |
+| Shotgun | Larger barrel/pump silhouette; clearly different | DOOM weapon identity |
+| Medkit | Simple case with prominent red cross | Health identity |
+| Armor | Broad green or blue chest/helmet shape | Armor grade and pickup |
+| Enemies | Distinct body/head proportions and clear attacks | Threat recognition |
+| HUD | Keep proven readable face and numbers | Always legible |
+
+Wolfenstein 3D is a **readability and big-shape reference only**, not a source of art we may freely bundle. Prefer new, original artwork.
+
+## 5 — Art must also help the CPU (but only if measured)
+
+**Simpler-looking texture pixels do not automatically make the game faster.** If the engine still computes the same columns and shade lookups, CPU use may be unchanged.
+
+Consider reversible optimizations only after confirming clean visuals:
+- Solid-shaded wall spans with a few thick bands instead of sampling elaborate textures for every output pixel.
+- Lower internal projection column count if controls, geometry and enemies remain clear.
+- Less fixed-point math, fewer texture lookups, fewer cache misses, less banked framebuffer copying.
+- Fewer costly effects / unnecessary PSG updates, better keyboard queue and frame pacing.
+
+Name the actual CPU operation removed and measure it. The fast 30-column mode might become the final preferred style; 60-column “high” is not automatically a better player experience.
+
+**No invented performance claims.** DOSBox-X timedemo is a regression check, NOT a reliable 7 MHz V20 FPS measurement. Benchmark the same scene on the real EX using a physical timedemo and record responsiveness, startup and sound separately.
+
+## 6 — Mandatory engineering and WAD-format safeguards
+
+- User launches one DOOM.EXE. Tandy video uses native 160×200 16-color hardware with a lower-resolution internal framebuffer; keep the working fullscreen scanline conversion.
+- Fast: `DOOM -tandy` (30 projected columns). Detailed: `DOOM -tandyhi` (60 projected columns).
+- Preserve **Classic**: `DOOMT16.WAD`, **Clean**: `DOOMTC.WAD`, **Art**: `DOOMTA.WAD`. Art changes go in opt-in `-textures art` until physical tests justify making them standard.
+- Preserve improved title screen, HUD, launcher, PSG effects and gameplay logic while experimenting.
+- WAD layouts are **Doom8088-specific compact formats**: E1M1 SIDEDEFS 7 bytes, compact TEXTURE1; inspect `tandydos/engine/p_setup.c` and `r_data.c`.
+- Validate modified patch posts, column offsets, dimensions, sprite anchors, lump ordering, lighting lookup indices, memory use, DOS 8086 compatibility, and game starts.
+- The earlier repetitive 16-step PSG music is opt-in; do not turn it back on by default.
+- Do not add features that risk keyboard response. DOOM is a fast-action game, not a slideshow.
+- No unauthorized third-party Wolfenstein artwork redistribution.
+
+## 7 — Mandatory iterative workflow
+
+1. **Baseline:** Film current Classic and Art at a repeatable E1M1 viewpoint; compare both fast and high detail.
+2. **Diagnostic before new art:** Render a truly solid wall in known, high-contrast RGBI colors with a black seam. If it still appears as rainbow stripes, STOP — debug colormap, texture column addressing and framebuffer packing.
+3. **Single vertical slice:** One green UAC wall with one very broad panel/seam; next one door, one computer/switch, and one hazard.
+4. **Readability test:** Verify each object at the effective screen resolution **in motion**, not as an idealized source texture.
+5. **Runtime benchmark:** If performance is the goal, try an optional cheap *solid-shaded wall drawing* path with fewer texture samples; compare real hardware timedemo and input.
+6. **Only then expand:** Once one wall and one door work on the physical CRT, scale to brown/gray materials and further E1M1 assets. Do not rewrite 36 textures at once again.
+7. **Document evidence:** What changed? Which assets/paths? How do you revert? Unit/CI status? Physical EX validation? Any actual FPS difference?
+
+## 8 — Acceptance gates (NOT just CI)
+
+- [ ] Map/doors/enemies/weapons/pickups/level flow still work.
+- [ ] Floors, walls, weapon silhouettes and interactive signs are recognizable while moving.
+- [ ] No unintentional dithering, rainbow confetti, garbled HUD or broken geometry.
+- [ ] Movement/turning input is responsive on the actual EX, not merely DOSBox.
+- [ ] Sound is not distracting or repetitive; effects remain distinct.
+- [ ] Comparable hardware timedemo and real-machine subjective feedback recorded for speed changes.
+- [ ] No conventional-memory/8086 errors, WAD corruption or Classic regressions.
+- [ ] Source/unit tests and DOSBox-X smoke tests pass.
+- [ ] Clearly label **source-level**, **emulator**, and **hardware** verification separately.
+
+**The full visual goal cannot be marked complete without a physical CRT test.**
+
+## 9 — Lessons that future AI must not forget
+
+- **Good:** The custom title screen and HUD were noticeably better than Doom8088 in the user's real-hardware comparisons.
+- **Bad:** Global EGA/VGA color averaging and colormap reconstruction made world surfaces flattened or noisy, not attractive.
+- **Bad:** The “Clean” experiment changed ~285 pixels across 5 patches; the user barely saw any wall improvement.
+- **Bad:** Even redesigning 64 patches that cover all 32 E1M1-referenced texture names did not itself prove that the world was visually compelling. Coverage is not quality.
+- **Good:** Replacing the intentional checkerboard floor/ceiling dithering with stable solid RGBI colors reduced clutter.
+- **Needs work:** 7 MHz V20 movement latency, busy walls and repetitive sound affect playability more than impressive title art.
+- **Reference direction:** An intentionally ultra-simple FPS video demonstrated that sparse geometry and clear wall planes can look strikingly DOOM-like. Match its degree of simplicity, not its specific art.
+
+## 10 — AI/PR reporting contract
+
+Every graphics or performance change should report:
+
+**Problem → Hypothesis → Minimal/reversible patch → Actual assets/code touched → Measurable expected result → Automated test outcome → Real EX test outcome (or NOT TESTED) → Regression/revert procedure.**
+
+If a change merely paints the same number of pixels differently, do not call it an optimization. If screenshots look wrong even with solid test textures, fix the rendering path instead of producing more WAD art.
+
+**Final question for every change:** *Does this make the game more clearly DOOM and more responsive on a real Tandy, or just add technical complexity?*
