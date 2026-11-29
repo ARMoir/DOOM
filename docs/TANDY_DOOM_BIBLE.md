@@ -192,3 +192,15 @@ STBAR and ST* HUD font/face/key assets untouched. It adds a black outline
 to the original menu/intermission word-art while retaining original ink,
 position and transparent background. Keep the speed and world artwork;
 never call CRT readability verified based solely on emulator tests.
+
+## Stair-riser regression and gray-wall contrast (hardware feedback)
+
+Do not classify `STEP...` E1M1 textures as interactive `switch` art.
+Stairs need a continuous bright lip, an unambiguous gray vertical riser
+and a dark boundary visible on CRT. Preserve actual level geometry;
+do not substitute a switch/button pattern for stair-step masonry.
+Gray stone walls should contrast with gray floor/ceiling through broad
+seams and shade bands, not high-frequency pixels. Compare `-tex sim`
+with `-tex sim -nofastwalls`: the four-row wall sampler may suppress
+short horizontal features. A screenshot does not by itself prove a
+missing BSP face; investigate map/texture paths if both modes fail.

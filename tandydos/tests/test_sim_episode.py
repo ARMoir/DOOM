@@ -14,7 +14,7 @@ class TestSim(unittest.TestCase):
     def test_materials_remain_distinct_and_sparse(self):
         samples={}
         for name in ("STARTAN3","BROWN1","GRAY4","COMP2","BIGDOOR1",
-                     "LITE2","SUPPORT1","STONE3","TEKWALL2"):
+                     "LITE2","SUPPORT1","STONE3","TEKWALL2","STEP6"):
             material=sim_material(name)
             colors={sim_pixel(material,x,y) for x in range(64) for y in range(64)}
             self.assertGreaterEqual(len(colors),2)
@@ -22,6 +22,12 @@ class TestSim(unittest.TestCase):
             samples[name]=material
         self.assertEqual(samples["COMP2"],"computer")
         self.assertNotEqual(samples["STARTAN3"],samples["BIGDOOR1"])
+        self.assertEqual(samples["STEP6"],"step")
+        self.assertNotEqual(samples["STEP6"],"switch")
+        # A stair riser must have a continuous light leading edge, not
+        # a computer/switch button or detached patchwork at its center.
+        self.assertEqual({sim_pixel("step",x,12) for x in range(64)},{15})
+        self.assertEqual({sim_pixel("step",x,20) for x in range(64)},{7})
     def test_font_is_legible_complete_uppercase(self):
         self.assertTrue(all(c in FONT for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
         for ch,glyph in FONT.items():

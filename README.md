@@ -358,6 +358,24 @@ animation. The tests validate all generated DOOM patch posts and
 that the underlying sprite anchors stay identical.
 
 
+## E1M1 stair and gray-wall readability fix
+
+SIM's first full-level artwork classified every `STEP...` stair-riser
+texture as an interactive switch. This is wrong: on the real EX it
+can make stair treads appear as disconnected black/green panels.
+SIM now has a dedicated stair material with a continuous, broad
+bright leading edge, medium-gray vertical face and dark lower joint.
+Gray stone walls also use wider shadow and highlight seams to keep
+them distinct from the quiet gray floor and ceiling.
+
+This is a **material/contrast fix only**, not a change to DOOM geometry,
+COLORMAP, the HUD, the original release profiles, or the fast sampler.
+For a controlled comparison use `DOOM -tand -tex sim` versus
+`DOOM -tand -tex sim -nofastwalls`. If a stair edge appears only
+with `-nofastwalls`, the four-row sampling needs an adaptive path;
+if it is absent in both, inspect texture patch transparency/coverage
+and wall geometry before introducing further artwork.
+
 ## Native Tandy 1000 EX arrow keys
 
 The original Tandy EX/SX inverted-T arrow keys emit their **own raw

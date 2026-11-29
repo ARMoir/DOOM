@@ -63,7 +63,9 @@ def sim_material(texture):
     t=texture.upper()
     if "DOOR" in t or "EXIT" in t: return "door"
     if any(k in t for k in ("COMP","TEK","COMPUT")): return "computer"
-    if any(k in t for k in ("LITE","SLAD","STEP","HAZ","SWITCH","SW1","SW2")): return "switch"
+    # STEP is a stair riser/trim in DOOM, not an interactive switch!
+    if t.startswith("STEP") or "STEP" in t: return "step"
+    if any(k in t for k in ("LITE","SLAD","HAZ","SWITCH","SW1","SW2")): return "switch"
     if any(k in t for k in ("STARTAN","STARG","GREEN","STAN")): return "green"
     if any(k in t for k in ("BROWN","BRICK","WOOD","GSTONE")): return "brown"
     if any(k in t for k in ("STONE","GRAY","SHAWN","ROCK")): return "stone"
@@ -75,9 +77,22 @@ def sim_pixel(material,x,y):
     if material in ("green","brown","steel"):
         return minimal_pixel(material if material!="steel" else "steel",x,y)
     if material == "stone":
-        if y%32<3 or (x+(16 if y>=32 else 0))%32<3:return 0
-        if y%32<6:return 15
+        # Large gray stone blocks. Broad shadow courses distinguish
+        # risers and wall face from the flat gray floor/ceiling.
+        if y%32 < 4 or (x+(16 if y>=32 else 0))%32 < 4: return 0
+        if 4 <= y%32 < 9: return 8
+        if (x+(16 if y>=32 else 0))%32 in (4,5,6): return 15
         return 7
+    if material == "step":
+        # Stair riser: unbroken horizontal edge, recessed vertical
+        # face, broad pale leading lip. NO switch-button shape.
+        # The band is intentionally 8px tall to survive 4-row sampling.
+        if y < 8: return 0
+        if y < 16: return 15
+        if y < 24: return 7
+        if y >= 56: return 0
+        if x < 4 or x >= 60: return 0
+        return 8
     if material == "door":
         if x<5 or x>=59 or y<5 or y>=59:return 0
         if x in (5,6,57,58) or y in (5,6,57,58):return 14

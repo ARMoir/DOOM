@@ -170,3 +170,7 @@ Test press/release in-game and menus on a physical EX.
 SIM HUD CORRECTION: original Classic status bar/labels/digits are back.
 Menu/intermission title word-art now retains original colors and has a
 black border for CRT contrast. Game world and fast wall mode unchanged.
+
+E1M1 STAIRS: STEP textures now use gray stair-riser art instead of
+switch-panel graphics. Compare -tex sim and -tex sim -nofastwalls if
+thin stair edges disappear. Real EX observation required.
