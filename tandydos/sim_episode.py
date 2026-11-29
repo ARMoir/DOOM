@@ -1,7 +1,7 @@
-"""E1M1 SIM: full-level native-style graphics, readable HUD/text.
+"""E1M1 SIM: simplified original DOOM walls, original HUD, outlined word-art.
 
 Pure offline WAD transformation. Leaves source maps, game logic, COLORMAP,
-title, face/keys, and original weapon sprites intact. This mode builds
+title, STBAR, face/keys, digits, and original weapon sprites intact. This mode builds
 from Classic, not from the noisy prior Art experiment.
 """
 import struct
@@ -130,38 +130,69 @@ def clean_hud_background(data):
             else:img[idx]=(img[idx]&240)|color
     return bytes(img)
 
-def recolor_ui_lump(name,original,parse_patch_pixels,raster_patch):
-    """Simple, readable RGBI font and HUD numerals, no runtime overhead."""
-    parsed=parse_patch_pixels(original)
-    if parsed is None:return None
-    name=name.rstrip(b"\0")
-    char=None
-    if name.startswith(b"STCFN") and len(name)==8 and name[5:].isdigit():
-        value=int(name[5:])
-        if 33<=value<=95:char=chr(value)
-    elif name.startswith((b"STGANUM",b"STYSNUM",b"STGNUM")):
-        digit=name[-1:]
-        if digit in b"0123456789":char=chr(digit[0])
-    elif name.startswith(b"WINUM") and name[-1:] in b"0123456789":
-        char=chr(name[-1])
-    if char is not None:
-        # UI pixels are FINAL solid RGBI, never world colormap indices.
-        yellow = name.startswith((b"STYSNUM",b"STGNUM"))
-        color=14 if yellow else (12 if name.startswith(b"STGANUM") else 15)
-        palette={0:0x00,1:(color<<4)|color}
-        def pixel(x,y):
-            return 1 if glyph_pixel(char,x,y) else None
-        return raster_patch(original,pixel,palette,parse_patch_pixels)
-    # Menu and intermission lettering: keep actual glyph silhouettes, but
-    # map their many dithered hues to one bright two-tone industrial ink.
-    menu=(b"M_NGAME",b"M_OPTION",b"M_LOADG",b"M_SAVEG",b"M_QUITG",
-          b"M_NEWG",b"M_SKILL",b"M_JKILL",b"M_ROUGH",b"M_HURT",
-          b"M_ULTRA",b"M_NMARE")
-    if name in menu or name.startswith((b"WIF",b"WIOST",b"WIOBJ")):
-        updated=bytearray(original)
-        for (_x,_y),(offset,_val) in parsed[2].items():
-            updated[offset]=0xEE
-        return bytes(updated)
+def outlined_text_patch(original, parser):
+    """Outline original DOOM word art without destroying its letter shapes.
+
+    These UI patches are unlit packed RGBI: keep original ink bytes,
+    add a black 2-pixel x / 1-row y halo, and adjust patch offsets
+    so the original letters remain at the same onscreen coordinates.
+    """
+    parsed = parser(original)
+    if parsed is None: return None
+    width, height, pixels = parsed
+    if width + 4 > 320 or height + 2 > 254: return None
+    left, top = struct.unpack_from("<hh", original, 4)
+    original_coords = set(pixels)
+    halo = set()
+    for x, y in original_coords:
+        for dx in (-2, -1, 0, 1, 2):
+            for dy in (-1, 0, 1):
+                coord = (x + dx, y + dy)
+                if coord not in original_coords and -2 <= coord[0] < width + 2 and -1 <= coord[1] < height + 1:
+                    halo.add(coord)
+    result = bytearray(struct.pack("<hhhh", width+4, height+2, left+2, top+1))
+    result.extend(bytes(4*(width+4)))
+    for col in range(width+4):
+        struct.pack_into("<I", result, 8+col*4, len(result))
+        x = col - 2
+        y = 0
+        while y < height+2:
+            loc = (x, y-1)
+            if loc not in original_coords and loc not in halo:
+                y += 1
+                continue
+            first = y
+            values = bytearray()
+            while y < height+2:
+                loc = (x, y-1)
+                if loc in original_coords:
+                    off, _ = pixels[loc]
+                    values.append(original[off])
+                elif loc in halo:
+                    values.append(0x00)
+                else:
+                    break
+                y += 1
+            result.extend((first, len(values), 0))
+            result.extend(values)
+            result.append(0)
+        result.append(255)
+    return bytes(result)
+
+
+MENU_TEXT_NAMES = (
+    b"M_NGAME", b"M_OPTION", b"M_LOADG", b"M_SAVEG", b"M_QUITG",
+    b"M_NEWG", b"M_SKILL", b"M_JKILL", b"M_ROUGH",
+    b"M_HURT", b"M_ULTRA", b"M_NMARE",
+)
+INTERMISSION_TEXT_PREFIXES = (b"WIF", b"WIOST", b"WIOBJ")
+
+
+def recolor_ui_lump(name, original, parse_patch_pixels, raster_patch):
+    """Do NOT change status bar, its font, face, digits, or message font."""
+    name = name.rstrip(b"\0")
+    if name in MENU_TEXT_NAMES or name.startswith(INTERMISSION_TEXT_PREFIXES):
+        return outlined_text_patch(original, parse_patch_pixels)
     return None
 
 def make_sim_wad(classic,wad_lumps,parse_patch_pixels,HEADER,ENTRY):
@@ -192,11 +223,7 @@ def make_sim_wad(classic,wad_lumps,parse_patch_pixels,HEADER,ENTRY):
     changed_ui=[]
     for key,blob in lumps.items():
         if key in changes:continue
-        if key==b"STBAR":
-            changes[key]=clean_hud_background(blob)
-            changed_ui.append("STBAR")
-        elif (key.startswith((b"STCFN",b"STGANUM",b"STYSNUM",b"STGNUM",
-                               b"WINUM",b"M_",b"WIF",b"WIOST",b"WIOBJ"))):
+        if key in MENU_TEXT_NAMES or key.startswith(INTERMISSION_TEXT_PREFIXES):
             new=recolor_ui_lump(key,blob,parse_patch_pixels,raster_patch)
             if new is not None:
                 changes[key]=new
@@ -222,7 +249,8 @@ def make_sim_wad(classic,wad_lumps,parse_patch_pixels,HEADER,ENTRY):
         "sidedef_references":sum(wall_uses.values()),
         "wall_patch_lumps":len(targets),
         "material_counts":family_counts,
-        "text_and_hud_lumps":len(changed_ui),
+        "outlined_text_lumps":len(changed_ui),
+        "classic_hud": "preserved",
         "ui_examples":",".join(changed_ui[:28]),
         "colormap":"untouched",
         "maps_and_gameplay":"untouched",
