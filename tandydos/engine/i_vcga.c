@@ -66,7 +66,7 @@ static uint8_t __far* videomemory;
 static uint8_t tandy_fastwalls;
 extern int myargc;
 extern char **myargv;
-extern int M_CheckParm(char *check);
+/* M_CheckParm is declared by doomdef.h via globdata.h. */
 #endif
 
 
