@@ -12,6 +12,7 @@ from zipfile import ZipFile
 from clean_textures import make_clean_patches
 from tandy_art import build_tandy_art_wad
 from minimal_art import build_minimal_wad
+from sim_episode import make_sim_wad
 
 PORT = Path(__file__).resolve().parent
 TAG = "v20260304"
@@ -523,6 +524,17 @@ def prepare(output, binaries, archives, modes):
                 minimal_wad, minimal_stats = build_minimal_wad(
                     wad, wad_lumps, parse_patch_pixels, HEADER, ENTRY)
                 (stage / "DOOMTM.WAD").write_bytes(minimal_wad)
+                sim_wad, sim_report = make_sim_wad(
+                    wad, wad_lumps, parse_patch_pixels, HEADER, ENTRY)
+                (stage / "DOOMTS.WAD").write_bytes(sim_wad)
+                (stage / "SIM.TXT").write_text(
+                    "TANDY E1M1 - SIM MODE\n"
+                    "DOOM -tand -tex sim\n"
+                    "DOOM -tand -tex sim -nofastwalls (benchmark reference)\n"
+                    + "\n".join(f"{k}: {v}" for k,v in
+                                sorted(sim_report.items())) + "\n",
+                    encoding="ascii")
+                print("E1M1 simplified graphics+UI:", sim_report, flush=True)
                 (stage / "MINIMAL.TXT").write_text(
                     "TANDY DOOM - MINIMAL WALL DIAGNOSTIC\n"
                     "DOOM -tandy -textures minimal\n"

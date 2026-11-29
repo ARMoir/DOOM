@@ -33,6 +33,7 @@ static enum video_mode parse_mode(const char *arg)
     if (same(arg, "tandyhi") || same(arg, "tgh") ||
         same(arg, "tandy-high") || same(arg, "tandy-full"))
         return VIDEO_TANDY_HI;
+    if (same(arg, "tand")) return VIDEO_TANDY;
     if (same(arg, "cga")) return VIDEO_CGA;
     if (same(arg, "vga")) return VIDEO_VGA;
     return (enum video_mode)-1;
@@ -107,7 +108,7 @@ static void help(void)
     puts("DOOM for DOS / 8086 / Tandy 1000 / CGA / VGA");
     puts("Usage: DOOM [display switch] [game arguments]");
     puts("  (no switch)    Detect VGA, then Tandy; otherwise CGA");
-    puts("  -tandy         Tandy 160x200 / 16 colors, fast");
+    puts("  -tandy/-tand   Tandy 160x200 / 16 colors, fast");
     puts("  -tandyhi       Tandy 160x200 / 16 colors, detailed");
     puts("  -cga           Force CGA 320x200 / 4 colors");
     puts("  -vga           Force VGA 320x200 / 256 colors");
@@ -115,7 +116,9 @@ static void help(void)
     puts("  -auto          Enable automatic detection");
     puts("  -detect        Report detected mode and exit");
     puts("  -sound MODE    auto / tandy / pc (independent of video)");
-    puts("  -textures MODE classic / clean / art / minimal (Tandy only)");
+    puts("  -textures/-tex classic / clean / art / minimal / sim");
+    puts("  -nofastwalls   Disable default fast walls in sim mode");
+    puts("  Example: DOOM -tand -tex sim");
     puts("  -fastwalls     4-row wall sampling (requires -textures minimal)");
     puts("  -ambient       Enable optional short PSG demo music");
     puts("  -nomusic       Sound effects only (default)");
@@ -132,7 +135,7 @@ int main(int argc, char **argv)
     enum video_mode detected, selected, parsed;
     const char *overlay, *wad;
     const char *launch_args[MAX_ARGS + 1];
-    int i, count = 1, detect_only = 0, texture_mode = 0, fastwalls = 0;
+    int i, count = 1, detect_only = 0, texture_mode = 0, fastwalls = 0, no_fastwalls = 0;
     FILE *fp;
 
     for (i = 1; i < argc; ++i) {
@@ -157,25 +160,27 @@ int main(int argc, char **argv)
             override = VIDEO_AUTO;
             continue;
         }
+        if (same(arg, "-tand")) { override = VIDEO_TANDY; continue; }
         if (same(arg, "-tandy") || same(arg, "-tandyhi") ||
             same(arg, "-cga") || same(arg, "-vga") ||
             same(arg, "-tandy-full") || same(arg, "-tandy-fast")) {
             override = parse_mode(arg + 1);
             continue;
         }
-        if (same(arg, "-textures")) {
-            if (++i >= argc || (!same(argv[i],"classic") && !same(argv[i],"clean") && !same(argv[i],"art") && !same(argv[i],"minimal"))) {
-                fputs("Use -textures classic, clean, art or minimal.\n", stderr); return 2;
+        if (same(arg, "-textures") || same(arg, "-tex")) {
+            if (++i >= argc || (!same(argv[i],"classic") && !same(argv[i],"clean") && !same(argv[i],"art") && !same(argv[i],"minimal") && !same(argv[i],"sim"))) {
+                fputs("Use -tex classic, clean, art, minimal or sim.\n", stderr); return 2;
             }
             if (count + 2 >= MAX_ARGS) return 2;
             texture_mode = same(argv[i], "clean") ? 1 :
                            (same(argv[i], "art") ? 2 :
-                            (same(argv[i], "minimal") ? 3 : 0));
+                            (same(argv[i], "minimal") ? 3 : (same(argv[i], "sim") ? 4 : 0)));
             launch_args[count++] = "-textures";
             launch_args[count++] = argv[i];
             continue;
         }
         if (same(arg, "-fastwalls")) fastwalls = 1;
+        if (same(arg, "-nofastwalls")) no_fastwalls = 1;
         if (count >= MAX_ARGS) {
             fputs("Too many DOOM command-line arguments.\n", stderr);
             return 2;
@@ -192,16 +197,17 @@ int main(int argc, char **argv)
             printf("Override: %s\n", mode_name(selected));
         return 0;
     }
-    if (fastwalls && (texture_mode != 3 ||
+    if (fastwalls && ((texture_mode != 3 && texture_mode != 4) ||
                       (selected != VIDEO_TANDY && selected != VIDEO_TANDY_HI))) {
-        fputs("-fastwalls requires Tandy mode and -textures minimal.\n",stderr);
+        fputs("-fastwalls requires Tandy mode and minimal/sim graphics.\n",stderr);
         return 2;
     }
     if (texture_mode && selected != VIDEO_TANDY && selected != VIDEO_TANDY_HI) {
         fputs("Experimental textures require Tandy graphics.\n",stderr); return 2;
     }
     overlay = overlay_for(selected);
-    wad = texture_mode == 3 ? "DOOMTM.WAD" :
+    wad = texture_mode == 4 ? "DOOMTS.WAD" :
+          texture_mode == 3 ? "DOOMTM.WAD" :
           texture_mode == 2 ? "DOOMTA.WAD" :
           texture_mode == 1 ? "DOOMTC.WAD" : wad_for(selected);
     fp = fopen(overlay, "rb");
@@ -221,10 +227,11 @@ int main(int argc, char **argv)
     printf("Video: %s%s\n", mode_name(selected),
            override == VIDEO_AUTO ? " (auto)" : " (forced)");
     if (selected == VIDEO_TANDY || selected == VIDEO_TANDY_HI)
-        printf("Textures: %s\n", texture_mode == 3 ? "minimal" :
+        printf("Textures: %s\n", texture_mode == 4 ? "sim" :
+               (texture_mode == 3 ? "minimal" :
                (texture_mode == 2 ? "art" :
-                (texture_mode == 1 ? "clean" : "classic")));
-    if (fastwalls) puts("Fast walls: 4-row grouped texture sampling");
+                (texture_mode == 1 ? "clean" : "classic"))));
+    if (fastwalls || (texture_mode == 4 && !no_fastwalls)) puts("Fast walls: 4-row grouped texture sampling");
     fflush(stdout);
     /* DOS MZ loader will recognize the executable header inside .OVL. */
     execv(overlay, launch_args);

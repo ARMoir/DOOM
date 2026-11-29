@@ -272,7 +272,11 @@ void I_InitGraphicsHardwareSpecificCode(void)
         int n = M_CheckParm("-textures");
         tandy_fastwalls = (M_CheckParm("-fastwalls") != 0 &&
                           n > 0 && n + 1 < myargc &&
-                          stricmp(myargv[n+1], "minimal") == 0);
+                          (stricmp(myargv[n+1], "minimal") == 0 ||
+                           stricmp(myargv[n+1], "sim") == 0)) ||
+                          (n > 0 && n + 1 < myargc &&
+                           stricmp(myargv[n+1], "sim") == 0 &&
+                           M_CheckParm("-nofastwalls") == 0);
     }
 #else
 	videocard = I_DetectVideoCard();

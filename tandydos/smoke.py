@@ -23,6 +23,9 @@ TESTS = (
     ("tandy", "-tandyhi -textures minimal", "Tandy 16-color (detail) (forced)", "Tandy PSG"),
     ("tandy", "-tandy -textures minimal -fastwalls", "Tandy 16-color (fast) (forced)", "Tandy PSG"),
     ("tandy", "-tandyhi -textures minimal -fastwalls", "Tandy 16-color (detail) (forced)", "Tandy PSG"),
+    ("tandy", "-tand -tex sim", "Tandy 16-color (fast) (forced)", "Tandy PSG"),
+    ("tandy", "-tandyhi -tex sim", "Tandy 16-color (detail) (forced)", "Tandy PSG"),
+    ("tandy", "-tand -tex sim -nofastwalls", "Tandy 16-color (fast) (forced)", "Tandy PSG"),
     ("cga", "-cga", "CGA 4-color (forced)", "PC speaker"),
     ("vgaonly", "-vga", "VGA 256-color (forced)", "PC speaker"),
     # Audio must be independent of video and overridable on a Tandy.

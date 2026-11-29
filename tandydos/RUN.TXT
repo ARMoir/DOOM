@@ -153,3 +153,11 @@ OPT-IN TANDY FAST WALL SAMPLER:
 Samples one source texel and lighting value per four rendered wall rows,
 trading some vertical detail for fewer memory reads. NOT an FPS claim.
 Omit -fastwalls to revert. Classic/Clean/Art/HUD/gun remain untouched.
+
+E1M1 SIM MODE — RECOMMENDED EXPERIMENT:
+  DOOM -tand -tex sim                 (fast video, simplified E1M1)
+  DOOM -tandyhi -tex sim              (higher detail graphics)
+  DOOM -tand -tex sim -nofastwalls    (same artwork, original wall sampler)
+-tand = -tandy; -tex = -textures. SIM defaults to fast walls.
+DOOMTS.WAD contains all E1M1 wall textures, clearer HUD/font/menu text.
+Keep Classic/Clean/Art/Minimal WADs for comparisons. SIM.TXT has details.

@@ -358,6 +358,36 @@ animation. The tests validate all generated DOOM patch posts and
 that the underlying sprite anchors stay identical.
 
 
+## E1M1 SIM — full-level simplified graphics + clean UI + fast walls
+
+**New easiest command: `DOOM -tand -tex sim`**. The DOS launcher
+accepts `-tand` as Tandy fast video and `-tex` as the full
+`-textures` switch. `sim` loads a new **DOOMTS.WAD** built from
+the untouched Classic baseline (not the noisier Art WAD).
+
+- Replaces **all wall patch resources referenced by E1M1's real
+  SIDEDEFS**, not just the three best-looking materials. Uses broad
+  green UAC plates, brown and gray block masonry, legible black
+  computer displays, heavy metal supports, thick exit-door seams,
+  and clearly recognizable switches.
+- **HUD and text pass:** quiet industrial STBAR background; hand-made
+  5×7 white/yellow/red character patches for messages and status digits;
+  reduced-color menu and intermission lettering. It retains Doomguy's
+  face and all HUD widget positions.
+- **Faster walls automatically:** the established opt-in four-row wall
+  sampler is enabled by default in `sim`. To compare the **same**
+  artwork with the older wall sampler, run
+  `DOOM -tand -tex sim -nofastwalls`.
+- Build-time-only conversion: unchanged maps, geometry, original
+  COLORMAP lighting, game logic, sound, and conventional-memory
+  behavior. Classic / Clean / Art / Minimal WADs stay selectable.
+- **Hardware acceptance required:** CI verifies archive and format
+  integrity and launch, not that all screens look great on an actual
+  Tandy CRT or that the new profile is faster at 7 MHz.
+
+`SIM.TXT` lists texture and font counts, and the profile can be
+disarmed instantly with `-tex minimal` or `-tex classic`.
+
 ## Experimental fast walls (Bible Phase 2)
 
 Run `DOOM -tandy -textures minimal -fastwalls` and compare it with

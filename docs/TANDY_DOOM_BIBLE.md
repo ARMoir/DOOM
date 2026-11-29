@@ -154,3 +154,19 @@ Every graphics or performance change should report:
 If a change merely paints the same number of pixels differently, do not call it an optimization. If screenshots look wrong even with solid test textures, fix the rendering path instead of producing more WAD art.
 
 **Final question for every change:** *Does this make the game more clearly DOOM and more responsive on a real Tandy, or just add technical complexity?*
+
+## E1M1 full-level SIM profile and shorthand
+
+The opt-in `sim` WAD builds on the visually successful three-material
+Minimal experiment: all E1M1 referenced wall patches use a coherent
+low-noise style, loading/menu/pickup font patches and HUD numerals get
+purpose-designed bitmap glyphs, and the status bar uses a quiet simple
+palette. All art is generated offline. Map data, logic, original
+colormaps, faces, keys and baseline Classic remain unchanged.
+
+The public command is **`DOOM -tand -tex sim`** (aliases for
+`-tandy -textures sim`). The existing four-row wall sampler is enabled
+by default for `sim`, but `-nofastwalls` makes an A/B comparison.
+This is a combined engineering milestone, **not proof of quality or
+speed on a real 7 MHz V20**. Future AI should inspect the CRT output,
+measure in both modes, and fix regressions without overwriting Classic.
