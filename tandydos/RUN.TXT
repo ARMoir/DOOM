@@ -177,3 +177,12 @@ Hangar walls are built as whole textures before the game starts.
 Check the white stair edges, EXIT sign, switch and nukage border.
 BENCH SIM times a 96-tic Hangar route twice. SIMFAST.LOG contains the
 four-row result. SIMREF.LOG uses the original sampler on the same art.
+
+RESEARCH EXPERIMENT: SIMPLE SHADED WALLS / DISTANCE LOD:
+  DOOM -tand -tex sim              Current baseline textures
+  DOOM -tand -tex flat             Flat shaded ordinary walls (fast test)
+  DOOM -tand -tex sim -walls near  Textured near, flat far
+  DOOM -tandyhi -tex flat          High detail flat comparison
+This retains doors/steps/switches/exits/computer panels as textures.
+DOOM BSP geometry, weapons, HUD and maps are unchanged.
+Test real EX speed and look; Game Boy numbers are NOT Tandy results.

@@ -207,3 +207,27 @@ seams and shade bands, not high-frequency pixels. Compare `-tex sim`
 with `-tex sim -nofastwalls`: the four-row wall sampler may suppress
 short horizontal features. A screenshot does not by itself prove a
 missing BSP face; investigate map/texture paths if both modes fail.
+
+## Game Boy 3D research adaptation (2026-11-29)
+
+User-supplied Reddit developer report: their original Game Boy 3D raycaster
+renders 32x32 cell maps with variable floor/ceiling heights and thin walls,
+uses log lookup projection, tiles for shared flat regions, and HBlank/VBlank
+copy constraints; texture modes OFF/ON/FULL averaged 19/12/9 FPS on Game
+Boy, with Game Boy Color 30/28/22 FPS (30 cap). These are **the developer's
+reported hardware figures**, not measured on this V20 or DOOM.
+
+**Transferable now:** bypass per-pixel texture fetches for plain wall
+segments; distance-based detail (flat far, textured near); never remove
+DOOM's sector height discontinuities and meaningful step/lintel/door cues.
+**Not portable as-is:** GB 32x32 grid raycasting (DOOM uses BSP and
+arbitrary linedef angles), ROM bank artwork, tile sharing, HBlank/DMA
+and double-speed CPU. Logarithmic projection and framebuffer reuse are
+possible *future* experiments requiring performance tests.
+
+Current optional controls: `DOOM -tand -tex flat` is flat-shaded SIM
+with original geometry, and `DOOM -tand -tex sim -walls near` draws
+simplified near walls with distant flat materials. Preserve doors,
+switches, exits, computers, stair risers, supports and masked tiers as
+textured. Keep `DOOM -tand -tex sim` as baseline and compare using a
+real EX timedemo and CRT. The engine must not claim handheld FPS numbers.

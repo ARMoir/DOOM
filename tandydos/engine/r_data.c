@@ -196,6 +196,50 @@ static void R_LoadTexture(int16_t texture_num)
 
 static int16_t numtextures;
 
+#if defined VIDEO_MODE_TANDY
+/* Calculated ONCE while the original compact TEXTURE1 directory is
+ * loaded. 0 = preserve full texture (door/switch/step/exit/computer).
+ * 2/6/7/8 = sparse RGBI material shades; only 1 byte per texture.
+ */
+static uint8_t __far* tandy_materials;
+
+static uint8_t TandyClassifyMaterial(const char __far* name)
+{
+    if (memcmp(name, "DOOR", 4) == 0 ||
+        memcmp(name, "EXIT", 4) == 0 ||
+        memcmp(name, "STEP", 4) == 0 ||
+        memcmp(name, "SW1", 3) == 0 ||
+        memcmp(name, "SW2", 3) == 0 ||
+        memcmp(name, "SWIT", 4) == 0 ||
+        memcmp(name, "COMP", 4) == 0 ||
+        memcmp(name, "TEK", 3) == 0 ||
+        memcmp(name, "SUPPORT", 7) == 0 ||
+        memcmp(name, "LITE", 4) == 0 ||
+        memcmp(name, "SLAD", 4) == 0)
+        return 0;
+    if (memcmp(name, "BROWN", 5) == 0 ||
+        memcmp(name, "BRICK", 5) == 0 ||
+        memcmp(name, "WOOD", 4) == 0)
+        return 6;
+    if (memcmp(name, "STARTAN", 7) == 0 ||
+        memcmp(name, "STARG", 5) == 0 ||
+        memcmp(name, "GREEN", 5) == 0)
+        return 2;
+    if (memcmp(name, "STONE", 5) == 0 ||
+        memcmp(name, "GRAY", 4) == 0 ||
+        memcmp(name, "ROCK", 4) == 0)
+        return 7;
+    return 8;
+}
+uint8_t R_TandyMaterialCode(int16_t texture)
+{
+    if (texture <= 0 || texture >= numtextures || !tandy_materials)
+        return 0;
+    return tandy_materials[texture];
+}
+#endif
+
+
 const texture_t __far* R_GetTexture(int16_t texture)
 {
 #ifdef RANGECHECK
@@ -275,6 +319,19 @@ static void R_InitTextures()
 {
 	const int32_t __far* mtex1 = W_GetLumpByName("TEXTURE1");
 	numtextures = *mtex1;
+#if defined VIDEO_MODE_TANDY
+    tandy_materials = Z_MallocStatic(numtextures);
+    {
+        const int32_t __far* offsets = mtex1 + 1;
+        int16_t k;
+        for (k=0; k<numtextures; ++k)
+        {
+            const maptexture_t __far* tex =
+                (const maptexture_t __far*)((const byte __far*)mtex1 + offsets[k]);
+            tandy_materials[k] = TandyClassifyMaterial(tex->name);
+        }
+    }
+#endif
 	Z_ChangeTagToCache(mtex1);
 
 	textures = Z_MallocStatic(numtextures*sizeof*textures);

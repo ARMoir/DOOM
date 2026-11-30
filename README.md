@@ -358,6 +358,36 @@ animation. The tests validate all generated DOOM patch posts and
 that the underlying sprite anchors stay identical.
 
 
+## New: flat-shaded DOOM walls inspired by Game Boy engine research
+
+**Experimental commands for real Tandy EX A/B tests:**
+
+- `DOOM -tand -tex sim` — existing E1M1 SIM texture baseline.
+- `DOOM -tand -tex flat` — **shaded, textureless ordinary walls**,
+  retaining actual E1M1 BSP geometry, stair heights, doors, computer
+  panels, switches, exits and important texture cues.
+- `DOOM -tand -tex sim -walls near` — distance-adaptive: near surfaces
+  retain simplified SIM art, distant ordinary walls become shaded flat
+  colors. No hand-authored mipmaps and no popping-free guarantee yet.
+- `DOOM -tandyhi -tex flat` — high-detail flat-wall comparison.
+
+Both new modes use the **same DOOMTS.WAD as SIM**; they do not modify
+DOOM map geometry, gameplay, colormaps, HUD, sprites, or weapon art.
+Ordinary flat wall columns bypass texture fetching, compositing and
+per-pixel colormap work, and fully flat wall segments can skip texture
+coordinate math. Masks, stairs, door frames and important panels still
+use textured rendering, including the existing four-row sampler.
+Material tones are classified once at texture initialization, using
+about one byte per texture. No Game Boy tile hardware, ROM banks,
+double-speed CPU, VRAM DMA or log raycaster were copied.
+
+**This is an architecture/performance experiment.** The original Reddit
+developer's handheld FPS results do not predict physical V20 FPS.
+Benchmark matched angles on the Tandy; capture screenshots of staircase,
+doors and exit. If solid-color walls look visually confusing, restore
+SIM or use near/LOD mode. Real hardware quality and speed remain
+unverified until tested.
+
 ## E1M1 stair and gray-wall readability fix
 
 SIM's first full-level artwork classified every `STEP...` stair-riser

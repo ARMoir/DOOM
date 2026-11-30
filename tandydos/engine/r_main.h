@@ -95,6 +95,12 @@ void R_RenderPlayerView(player_t *player);   // Called by G_Drawer.
 
 void R_DrawColumnSprite(const draw_column_vars_t *dcvars);
 void R_DrawColumnWall(const draw_column_vars_t *dcvars);
+#if defined VIDEO_MODE_TANDY
+int16_t I_TandyWallMode(void);
+uint8_t R_TandyMaterialCode(int16_t texture);
+void R_DrawTandySolidWall(uint8_t rgbicolor,
+                          const draw_column_vars_t *dcvars);
+#endif
 void R_DrawColumnFlat(uint8_t color, const draw_column_vars_t *dcvars);
 
 void R_DrawPlanes (void);

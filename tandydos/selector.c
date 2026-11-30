@@ -116,7 +116,9 @@ static void help(void)
     puts("  -auto          Enable automatic detection");
     puts("  -detect        Report detected mode and exit");
     puts("  -sound MODE    auto / tandy / pc (independent of video)");
-    puts("  -textures/-tex classic / clean / art / minimal / sim");
+    puts("  -textures/-tex classic / clean / art / minimal / sim / flat");
+    puts("  -walls MODE    on / near / off (sim only; flat keeps cues)");
+    puts("  -tex flat      Alias for -tex sim -walls off");
     puts("  -nofastwalls   Disable default fast walls in sim mode");
     puts("  Example: DOOM -tand -tex sim");
     puts("  -fastwalls     4-row wall sampling in minimal or sim");
@@ -138,6 +140,8 @@ int main(int argc, char **argv)
     const char *launch_args[MAX_ARGS + 1];
     int i, count = 1, detect_only = 0, texture_mode = 0, fastwalls = 0, no_fastwalls = 0;
     int hudcontrast = 0;
+    int wallmode = 0; /* 0=ordinary, 1=flat/off, 2=distance-adaptive */
+    int flat_alias = 0;
     FILE *fp;
 
     for (i = 1; i < argc; ++i) {
@@ -170,15 +174,29 @@ int main(int argc, char **argv)
             continue;
         }
         if (same(arg, "-textures") || same(arg, "-tex")) {
-            if (++i >= argc || (!same(argv[i],"classic") && !same(argv[i],"clean") && !same(argv[i],"art") && !same(argv[i],"minimal") && !same(argv[i],"sim"))) {
-                fputs("Use -tex classic, clean, art, minimal or sim.\n", stderr); return 2;
+            if (++i >= argc || (!same(argv[i],"classic") && !same(argv[i],"clean") && !same(argv[i],"art") && !same(argv[i],"minimal") && !same(argv[i],"sim") && !same(argv[i],"flat"))) {
+                fputs("Use -tex classic, clean, art, minimal, sim or flat.\n", stderr); return 2;
             }
             if (count + 2 >= MAX_ARGS) return 2;
-            texture_mode = same(argv[i], "clean") ? 1 :
+            if (same(argv[i], "flat")) {
+                flat_alias = 1;
+                texture_mode = 4;
+                wallmode = 1;
+            }
+            else texture_mode = same(argv[i], "clean") ? 1 :
                            (same(argv[i], "art") ? 2 :
                             (same(argv[i], "minimal") ? 3 : (same(argv[i], "sim") ? 4 : 0)));
             launch_args[count++] = "-textures";
-            launch_args[count++] = argv[i];
+            launch_args[count++] = flat_alias ? "sim" : argv[i];
+            continue;
+        }
+        if (same(arg, "-walls")) {
+            if (++i >= argc) { fputs("-walls requires on, near, or off.\n",stderr); return 2; }
+            if (same(argv[i], "on")) wallmode = 0;
+            else if (same(argv[i], "off")) wallmode = 1;
+            else if (same(argv[i], "near")) wallmode = 2;
+            else { fputs("-walls requires on, near, or off.\n",stderr); return 2; }
+            flat_alias = 0;
             continue;
         }
         if (same(arg, "-fastwalls")) fastwalls = 1;
@@ -208,6 +226,11 @@ int main(int argc, char **argv)
     if (texture_mode && selected != VIDEO_TANDY && selected != VIDEO_TANDY_HI) {
         fputs("Experimental textures require Tandy graphics.\n",stderr); return 2;
     }
+    if (wallmode && (texture_mode != 4 ||
+                     (selected != VIDEO_TANDY && selected != VIDEO_TANDY_HI))) {
+        fputs("-walls near/off requires Tandy and -tex sim or flat.\n",stderr);
+        return 2;
+    }
     if (hudcontrast && texture_mode != 4) {
         fputs("-hudcontrast requires -tex sim.\n", stderr); return 2;
     }
@@ -228,6 +251,11 @@ int main(int argc, char **argv)
         return 3;
     }
     fclose(fp);
+    if (wallmode) {
+        if (count + 2 >= MAX_ARGS) return 2;
+        launch_args[count++] = "-walls";
+        launch_args[count++] = wallmode == 1 ? "off" : "near";
+    }
     launch_args[0] = overlay;
     launch_args[count] = 0;
     printf("Video: %s%s\n", mode_name(selected),
@@ -237,7 +265,10 @@ int main(int argc, char **argv)
                (texture_mode == 3 ? "minimal" :
                (texture_mode == 2 ? "art" :
                 (texture_mode == 1 ? "clean" : "classic"))));
-    if (fastwalls || (texture_mode == 4 && !no_fastwalls)) puts("Fast walls: 4-row grouped texture sampling");
+    if (wallmode) printf("Walls: %s (important detail retained)\n",
+                        wallmode == 1 ? "off/shaded" : "near/LOD");
+    if (fastwalls || (texture_mode == 4 && !no_fastwalls))
+        puts("Fast walls: 4-row grouped texture sampling (textured cues only)");
     fflush(stdout);
     /* DOS MZ loader will recognize the executable header inside .OVL. */
     execv(overlay, launch_args);

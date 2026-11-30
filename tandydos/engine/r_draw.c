@@ -1923,8 +1923,51 @@ static const byte __far* R_ComposeColumn(const int16_t texture, const texture_t 
     return colcache;
 }
 
+#if defined VIDEO_MODE_TANDY
+/* Game Boy-inspired material LOD, but using original DOOM BSP and
+ * real height / tier clipping. 0=texture; 1=flat; 2=flat only at
+ * distance. Important textured cues are always preserved.
+ */
+static int16_t R_TandyUseSolid(int16_t texture)
+{
+    int16_t mode = I_TandyWallMode();
+    if (!mode || !R_TandyMaterialCode(texture)) return 0;
+    if (mode == 2 && rw_scale >= (FRACUNIT / 2)) return 0;
+    return 1;
+}
+static uint8_t R_TandyShadedWallColor(int16_t texture)
+{
+    uint8_t c = R_TandyMaterialCode(texture);
+    /* Keep 16-color industrial identities with bold differences.
+     * Flat and near modes apply a single coarse brightness tier
+     * per visible segment, rather than per-pixel colormap sampling.
+     */
+    if (rw_lightlevel < 80 || rw_scale < (FRACUNIT / 8))
+    {
+        if (c == 7) c = 8;
+        else if (c == 6) c = 8;
+        else if (c == 2) c = 0;
+        else c = 0;
+    }
+    else if (rw_lightlevel >= 192 && rw_scale >= FRACUNIT)
+    {
+        if (c == 7) c = 15;
+        else if (c == 2) c = 10;
+        else if (c == 6) c = 14;
+    }
+    return (uint8_t)((c << 4) | c);
+}
+#endif
+
 static void R_DrawSegTextureColumn(const texture_t __far* tex, int16_t texture, int16_t texcolumn, draw_column_vars_t* dcvars)
 {
+#if defined VIDEO_MODE_TANDY
+    if (R_TandyUseSolid(texture))
+    {
+        R_DrawTandySolidWall(R_TandyShadedWallColor(texture), dcvars);
+        return;
+    }
+#endif
     if (tex->column_data_offset)
     {
         int16_t patch_num;
@@ -2042,9 +2085,22 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
             fc_rwx = top;
         }
 
-        // texturecolumn and lighting are independent of wall tiers
+        // Texture coordinate math is unnecessary if every visible
+        // tier uses flat materials. Keep it for important textured
+        // surfaces and masked midtextures (doors, stairs, switches).
         if (segtextured)
         {
+            boolean requires_texcoords = true;
+#if defined VIDEO_MODE_TANDY
+            if (I_TandyWallMode() &&
+                !maskedtexture &&
+                (!midtexture || R_TandyUseSolid(midtexture)) &&
+                (!toptexture || R_TandyUseSolid(toptexture)) &&
+                (!bottomtexture || R_TandyUseSolid(bottomtexture)))
+                requires_texcoords = false;
+#endif
+            if (requires_texcoords)
+            {
             // calculate texture offset
 #if !defined FLAT_WALL
 			texturecolumn = rw_offset;
@@ -2065,6 +2121,7 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
 #endif
 
             dcvars.fracstep = FixedReciprocal((uint32_t)rw_scale) >> COLEXTRABITS;
+            }
         }
 
         // draw the wall tiers

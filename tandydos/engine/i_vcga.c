@@ -64,6 +64,10 @@ static uint8_t __far* _s_screen;
 static uint8_t __far* videomemory;
 #if defined VIDEO_MODE_TANDY
 static uint8_t tandy_fastwalls;
+/* 0=original, 1=flat materials, 2=distance-adaptive materials. */
+static uint8_t tandy_wallmode;
+
+int16_t I_TandyWallMode(void) { return tandy_wallmode; }
 extern int myargc;
 extern char **myargv;
 /* M_CheckParm is declared by doomdef.h via globdata.h. */
@@ -270,6 +274,15 @@ void I_InitGraphicsHardwareSpecificCode(void)
 	I_SetTandyRGBIPalette();
     {
         int n = M_CheckParm("-textures");
+        int wallarg = M_CheckParm("-walls");
+        tandy_wallmode = 0;
+        if (wallarg > 0 && wallarg + 1 < myargc)
+        {
+            if (stricmp(myargv[wallarg+1], "off") == 0)
+                tandy_wallmode = 1;
+            else if (stricmp(myargv[wallarg+1], "near") == 0)
+                tandy_wallmode = 2;
+        }
         tandy_fastwalls = (M_CheckParm("-fastwalls") != 0 &&
                           n > 0 && n + 1 < myargc &&
                           (stricmp(myargv[n+1], "minimal") == 0 ||
@@ -622,6 +635,37 @@ static void R_DrawTandyFastWall(const draw_column_vars_t *dcvars)
 #endif
         out += PACKED_STRIDE;
         frac = (uint16_t)(frac + step);
+    }
+#endif
+}
+#endif
+
+#if defined VIDEO_MODE_TANDY && defined C_ONLY
+/* True RGBI solid wall drawer. The game still computes original
+ * projected top/bottom clipping; sprites, floor, sky, masked midtextures
+ * remain on their existing paths. There are zero texture/colormap
+ * samples and no 4-row texture quantization in this routine.
+ */
+void R_DrawTandySolidWall(uint8_t rgbicolor, const draw_column_vars_t *v)
+{
+    int16_t rows = v->yh - v->yl + 1;
+    uint8_t __far* out;
+    if (rows <= 0) return;
+    out = _s_screen + v->yl*PACKED_STRIDE + v->x*BYTES_PER_COLUMN;
+#if BYTES_PER_COLUMN == 2
+    {
+        const uint16_t pair = (uint16_t)rgbicolor * 0x101u;
+        while (rows-- > 0)
+        {
+            *(uint16_t __far*)out = pair;
+            out += PACKED_STRIDE;
+        }
+    }
+#else
+    while (rows-- > 0)
+    {
+        *out = rgbicolor;
+        out += PACKED_STRIDE;
     }
 #endif
 }
