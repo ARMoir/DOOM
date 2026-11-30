@@ -96,8 +96,17 @@ Before *any* new graphical, keyboard or performance change, read the register an
 - **Regression/verification:** new `test_tandy_flatwalls.py` and DOSBox-X smoke tests cover command parsing, clipping paths and startup. They do not prove native frame rate or visual quality. Compare identical E1M1 viewpoints and demos with `-tex sim`, `-tex flat`, `-tex sim -walls near`. If stairs seem missing, use `-tex sim -nofastwalls` and check STEP/tier geometry; never alter the BSP merely to match a Game Boy raycaster.
 - **Unimplemented ideas (do not claim complete):** table-driven logarithmic projections, HBlank/DMA transfer tricks, tile sharing, dynamic mipmap texture copies, user-initiated in-game mode cycling. Those need distinct hardware-specific studies and actual benchmarks.
 
+## Game Boy research: full implementation inventory and next priorities
+
+The source-based, line-item **[Game Boy 3D technique tracker](docs/GAMEBOY_3D_TECHNIQUE_TRACKER.md)** is mandatory reading before new Tandy renderer, framebuffer, projection, texture LOD or benchmark work. It distinguishes features actually in Build #40, partial analogues, unimplemented features and GB/GBC-specific mechanisms that should not be transplanted directly.
+
+**Current status:** implemented: optional OFF-style solid walls (`-tex flat`), simplified SIM texture baseline and high-detail comparison, coarse per-material shading, basic distance-based flat-far LOD. Partial: skipping texture-coordinate math on eligible wall tiers and retaining original DOOM sector/step geometry. **Not yet implemented:** logarithmic projection LUTs, matching-column reuse, skipping solid framebuffer writes, precomputed multi-resolution texture assets, live mode cycling, hardware frame counter and specialized timing/data transfer techniques. HBlank DMA, original GB tile VRAM, MBC5 banking and double-speed CPU are nonportable without new Tandy-specific designs.
+
+**Next priority:** measure and improve Tandy framebuffer writes/copies *before* more artwork simplification; then repeated-column/solid-span experiments, projection lookup tables, true texture LOD, and only then live mode switching. Isolate one optimization per comparison. The Build #40 fixed-cycle 96-tic emulator FPS was 58.947 SIM vs 58.947 flat at 30 columns and 55.081 SIM vs 56.000 flat at 60 columns; **not real V20 speed**. See the full tracker for physical acceptance criteria and all Game Boy techniques.
+
 ## Project landmarks
 - [Tandy DOOM Bible](docs/TANDY_DOOM_BIBLE.md): **authoritative** art direction, constraints, testing and acceptance.
+- [Game Boy 3D technique tracker](docs/GAMEBOY_3D_TECHNIQUE_TRACKER.md): complete implemented/partial/outstanding/platform-specific inventory, priority queue and benchmark evidence.
 - [Main README](README.md): public project overview and commands.
 - [Generator](tandydos/tandy_art.py), [WAD preparation](tandydos/prepare.py), [clean experiment](tandydos/clean_textures.py).
 - [Renderer](tandydos/engine/r_draw.c), [video](tandydos/engine/i_vcga.c), [map loader](tandydos/engine/p_setup.c), [WAD loader](tandydos/engine/w_wad.c).

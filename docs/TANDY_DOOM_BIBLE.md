@@ -231,3 +231,12 @@ simplified near walls with distant flat materials. Preserve doors,
 switches, exits, computers, stair risers, supports and masked tiers as
 textured. Keep `DOOM -tand -tex sim` as baseline and compare using a
 real EX timedemo and CRT. The engine must not claim handheld FPS numbers.
+
+## Full research inventory and outstanding experiments
+
+Read the [Game Boy 3D technique tracker](GAMEBOY_3D_TECHNIQUE_TRACKER.md)
+for a source-grounded inventory of every technique in the user-supplied
+writeup, exact Build #40 status, emulator benchmark figures, V20 acceptance
+criteria and an ordered next-work list. Do not treat Game Boy DMA, HBlank,
+ROM banking, tile-pointers or an event-grid raycaster as drop-in Tandy
+features. Do not claim their FPS from a Tandy DOSBox emulator.

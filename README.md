@@ -358,6 +358,18 @@ animation. The tests validate all generated DOOM patch posts and
 that the underlying sprite anchors stay identical.
 
 
+## Game Boy 3D research status and roadmap
+
+See the **[full Game Boy technique tracker](docs/GAMEBOY_3D_TECHNIQUE_TRACKER.md)**
+for what was implemented in Build #40, partially adapted, not yet built,
+or specific to GB/GBC hardware. It includes the developer-reported handheld
+benchmarks (explicitly not Tandy results), DOSBox-X Build #40 SIM-vs-flat
+numbers, code pointers, acceptance checks on a real EX and prioritized
+next optimizations: framebuffer transfers, repeated columns, faster
+projection math, true texture LOD, and live renderer/FPS controls.
+The tracker and **[AGENTS.md](AGENTS.md)** must both be updated as this
+research progresses.
+
 ## New: flat-shaded DOOM walls inspired by Game Boy engine research
 
 **Experimental commands for real Tandy EX A/B tests:**
