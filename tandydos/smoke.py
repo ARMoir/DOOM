@@ -44,7 +44,7 @@ TESTS = (
 
 
 def run_demo(emulator, game, machine, switch, selected, audio, quick=True, demo="demo3",
-             cycles=50000):
+             cycles=50000, expected_lines=()):
     # Keep CI bounded. Real 7 MHz timings must be tested on actual hardware.
     options = "-quick" if quick else ""
     # Keep the guest mount writable for DOS redirection and isolated per run.
@@ -90,7 +90,10 @@ exit
         print(f"{switch}, DOSBox-X fixed {cycles}\n{log}", flush=True)
         match = re.search(r"Timed (\d+) gametics in (\d+) realtics = [\d.]+ frames per second", log)
         expected = 96 if quick or demo == "simdemo" else 2134
-        if (not (temp / "PASS.TXT").exists() or not match or
+        play = re.search(r"Play (\d+) frames in (\d+) realtics", log)
+        if (not (temp / "PASS.TXT").exists() or not match or not play or
+                not 0 < int(play[1]) < expected or int(play[2]) < 1 or
+                any(line not in log for line in expected_lines) or
                 int(match[1]) != expected or int(match[2]) < 1 or
                 "Video: " + selected not in log or audio not in log):
             raise RuntimeError(switch + " did not finish the recorded game in DOS")
@@ -116,3 +119,18 @@ if __name__ == "__main__":
         run_demo(args.emulator.resolve(), args.game.resolve(), "tandy", switch,
                  "Tandy 16-color (" + video + ") (forced)", "Tandy PSG",
                  quick=False, demo="simdemo")
+    # Use the hardware detector, including a command with no display or art switch.
+    for flags, walls, draw in (("", "off/shaded", "fast"),
+                               ("-refdraw", "off/shaded", "reference"),
+                               ("-walls on", "on/textured", "fast"),
+                               ("-walls near -tex flat", "near/LOD", "fast"),
+                               ("-tex flat -walls off", "off/shaded", "fast")):
+        run_demo(args.emulator.resolve(), args.game.resolve(), "tandy", flags,
+                 "Tandy 16-color (fast) (auto)", "Tandy PSG", quick=False, demo="simdemo",
+                 expected_lines=("Textures: sim", "adding DOOMTS.WAD", "Walls: " + walls,
+                                 "Tandy drawing: " + draw, "Play 95 frames"))
+    for machine, flags, video, wad in (("tandy", "-tex flat -tex classic", "Tandy 16-color (fast)", "DOOMT16.WAD"),
+                                       ("cga", "", "CGA 4-color", "DOOM4.WAD"),
+                                       ("vgaonly", "", "VGA 256-color", "DOOM1.WAD")):
+        run_demo(args.emulator.resolve(), args.game.resolve(), machine, flags, video + " (auto)",
+                 "Tandy PSG" if machine == "tandy" else "PC speaker", expected_lines=("adding " + wad,))

@@ -167,7 +167,8 @@ uses the original digit silhouettes in amber and four labels at native
 pixel size. The menus and intermission use outlined original lettering.
 Use `BENCH SIM` to time both wall samplers on the same Hangar route.
 
-The public command is **`DOOM -tand -tex sim`** (aliases for
+On a detected Tandy, **`DOOM`** selects shaded SIM walls and the fast renderer.
+For fully textured SIM walls use **`DOOM -tand -tex sim`** (aliases for
 `-tandy -textures sim`). The existing four-row wall sampler is enabled
 by default for `sim`, but `-nofastwalls` makes an A/B comparison.
 This is a combined engineering milestone, **not proof of quality or
@@ -225,7 +226,7 @@ arbitrary linedef angles), ROM bank artwork, tile sharing, HBlank/DMA
 and double-speed CPU. Logarithmic projection and framebuffer reuse are
 possible *future* experiments requiring performance tests.
 
-Current optional controls: `DOOM -tand -tex flat` is flat-shaded SIM
+The default fast Tandy controls are equivalent to `DOOM -tand -tex flat`, flat-shaded SIM
 with original geometry, and `DOOM -tand -tex sim -walls near` draws
 simplified near walls with distant flat materials. Preserve doors,
 switches, exits, computers, stair risers, supports and masked tiers as

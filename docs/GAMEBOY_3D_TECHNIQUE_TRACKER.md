@@ -68,6 +68,19 @@ At 30 columns, FPS was the same in this limited emulator test; 60 columns improv
 5. **In-game toggle and FPS instrumentation** for same-scene experiments, only if this can be done without meaningful input/render overhead on 7 MHz hardware.
 6. **Optional reference-frame test harness** that compares emulator output pixels under known camera positions. Test projected stair/door boundaries and original graphics, not only WAD post integrity.
 
+## 2026-11-29 follow-up to Build 41
+
+The fast Tandy driver now skips writes for unchanged groups of six source pixels in the gameplay view. It also fills solid spans four rows at a time. The 8086 slope calculation uses an exact word divide. Neither change requires logarithmic projection, VRAM tile sharing or smaller WAD mip levels. A test-only DOS build compares the native scanlines with an independent pixel expansion and compares the complete gameplay framebuffer with reference drawing in E1M1 and E1M7. Material codes are read back from the actual segmented DOS build.
+
+Bare `DOOM` on a native Tandy uses SIM art, shaded ordinary walls, the Classic HUD and PSG effects. The foreground entrance posts retain their broad top band, and the originally authored doors, switches, steps, hazard borders and computers stay textured at every distance. Use `-walls near` for nearby ordinary wall art, `-tex sim` for textured SIM throughout, or `-tex classic` for Classic.
+
+| Same 96-tic route, DOSBox-X 8086 at 3,000 fixed cycles | Build 41 flat, full run | New default, full run | New default, 95 frames after entry |
+| --- | ---: | ---: | ---: |
+| Hangar | 9.464 FPS | 14.117 FPS | 17.500 FPS |
+| E1M7, first 96 tics of DEMO3 | 10.566 FPS | 15.924 FPS | 20.151 FPS |
+
+The benchmark includes game logic, PSG effects, drawing and presentation. The full figure includes the transition. The post-entry figure times successive completed gameplay frames after it. `BENCH FPS` repeats Hangar with the same art and the reference drawer on the physical EX. Its DOS logs are `DRAWNEW.LOG` and `DRAWREF.LOG`. Hardware timings and the CRT check remain open.
+
 ## Agent handoff contract
 
 Future agents MUST consult this file and `AGENTS.md` before touching the renderer, distinguish **implemented / partial / outstanding / platform-specific**, record any new optimization or bug in the AGENTS bug-fix register in the *same commit*, and append both measured wins and regressions here. Avoid turning this tracker into unverified performance claims. Preserve Build #40's SIM baseline and user-confirmed Tandy native arrow key support.

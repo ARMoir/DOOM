@@ -199,24 +199,21 @@ static int16_t numtextures;
 #if defined VIDEO_MODE_TANDY
 /* Calculated ONCE while the original compact TEXTURE1 directory is
  * loaded. 0 = preserve full texture (door/switch/step/exit/computer).
- * 2/6/7/8 = sparse RGBI material shades; only 1 byte per texture.
+ * 2/6/7 = green, brown and gray base shades; one byte per texture.
  */
 static uint8_t __far* tandy_materials;
 
-static uint8_t TandyClassifyMaterial(const char __far* name)
+static uint8_t TandyClassifyMaterial(const char __far* texture_name)
 {
-    if (memcmp(name, "DOOR", 4) == 0 ||
-        memcmp(name, "EXIT", 4) == 0 ||
-        memcmp(name, "STEP", 4) == 0 ||
-        memcmp(name, "SW1", 3) == 0 ||
-        memcmp(name, "SW2", 3) == 0 ||
-        memcmp(name, "SWIT", 4) == 0 ||
-        memcmp(name, "COMP", 4) == 0 ||
-        memcmp(name, "TEK", 3) == 0 ||
-        memcmp(name, "SUPPORT", 7) == 0 ||
-        memcmp(name, "LITE", 4) == 0 ||
-        memcmp(name, "SLAD", 4) == 0)
-        return 0;
+    // TEXTURE1 lives in another DOS segment. Copy its eight-byte name
+    // before using near comparisons. Only known ordinary walls may go flat.
+    char name[8];
+    _fmemcpy(name, texture_name, sizeof(name));
+    // Hangar uses BROWN1 for the band across the entrance posts. Include
+    // the terminator so BROWN144 stays eligible for solid shading.
+    if (memcmp(name, "BROWN1", sizeof("BROWN1")) == 0 ||
+        memcmp(name, "STARGR1", 7) == 0 ||
+        memcmp(name, "BROWNGRN", 8) == 0) return 0;
     if (memcmp(name, "BROWN", 5) == 0 ||
         memcmp(name, "BRICK", 5) == 0 ||
         memcmp(name, "WOOD", 4) == 0)
@@ -229,7 +226,7 @@ static uint8_t TandyClassifyMaterial(const char __far* name)
         memcmp(name, "GRAY", 4) == 0 ||
         memcmp(name, "ROCK", 4) == 0)
         return 7;
-    return 8;
+    return 0;
 }
 uint8_t R_TandyMaterialCode(int16_t texture)
 {

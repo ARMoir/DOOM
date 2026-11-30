@@ -62,6 +62,18 @@ extern const int16_t CENTERY;
 
 static uint8_t __far* _s_screen;
 static uint8_t __far* videomemory;
+#if defined TANDY_FAST_DRAW
+// The 30-column buffer is 60 packed bytes per row. Its comparison copy
+// follows it in the same segment and covers only the 128 gameplay rows.
+#define FRAME_BYTES (PACKED_STRIDE * SCREENHEIGHT)
+#define VIEW_BYTES  (PACKED_STRIDE * (SCREENHEIGHT - ST_HEIGHT))
+#if FRAME_BYTES != 9600 || VIEW_BYTES != 7680
+#error Fast Tandy row offsets require a 60-byte stride and 128 gameplay rows
+#endif
+uint8_t tandy_fastdraw;
+static uint8_t view_synced;
+static uint16_t expand_left[256], expand_right[256];
+#endif
 #if defined VIDEO_MODE_TANDY
 static uint8_t tandy_fastwalls;
 /* 0=original, 1=flat materials, 2=distance-adaptive materials. */
@@ -305,7 +317,25 @@ void I_InitGraphicsHardwareSpecificCode(void)
 	videomemory = D_MK_FP(0xb800, (((SCREENHEIGHT_CGA - SCREENHEIGHT) / 2) / 2) * PLANEWIDTH + (PLANEWIDTH - PACKED_STRIDE) / 2 + __djgpp_conventional_base);
 #endif
 
-	_s_screen = Z_MallocStatic(PACKED_STRIDE * SCREENHEIGHT);
+#if defined TANDY_FAST_DRAW
+    tandy_fastdraw = view_synced = 0;
+    if (!M_CheckParm("-refdraw"))
+    {
+        _s_screen = Z_TryMallocStatic(FRAME_BYTES + VIEW_BYTES);
+        if (_s_screen)
+        {
+            unsigned i;
+            for (i = 0; i < 256; ++i)
+            {
+                expand_left[i] = ((i & 15) << 12) | (i & 0xf0) | (i >> 4);
+                expand_right[i] = ((i & 15) * 0x1100u) | (i >> 4);
+            }
+            tandy_fastdraw = 1;
+        }
+    }
+    if (!tandy_fastdraw)
+#endif
+        _s_screen = Z_MallocStatic(PACKED_STRIDE * SCREENHEIGHT);
 	_fmemset(_s_screen, 0, PACKED_STRIDE * SCREENHEIGHT);
 }
 
@@ -348,21 +378,18 @@ static void TandyExpandRow(const uint8_t __far* src, uint8_t* out)
 		out += 4;
 	}
 }
-#endif
-
-static void I_DrawBuffer(uint8_t __far* buffer)
+// first is 0 or 128. Both correspond to an even physical scanline.
+static void TandyPresentReference(const uint8_t __far* buffer, uint16_t first, uint16_t height)
 {
-#if defined VIDEO_MODE_TANDY
 	// Source is 120 x 160 RGBI; destination is the native 160 x 200
 	// two-bank mode 08h framebuffer. Every fourth input row is repeated.
 	// The status bar begins at row 128, mapping exactly to output row 160.
 	uint8_t expandedRow[PLANEWIDTH];
-	const uint8_t __far* src = buffer;
-	uint8_t __far* even = videomemory;
-	uint8_t __far* odd = videomemory + 0x2000;
-	const uint16_t height = drawStatusBar ? SCREENHEIGHT : SCREENHEIGHT - ST_HEIGHT;
-	uint16_t y, dstY = 0;
-	for (y = 0; y < height; ++y)
+	const uint8_t __far* src = buffer + first * PACKED_STRIDE;
+	uint16_t y, dstY = first * 5 / 4;
+	uint8_t __far* even = videomemory + (dstY >> 1) * PLANEWIDTH;
+	uint8_t __far* odd = even + 0x2000;
+	for (y = first; y < height; ++y)
 	{
 		uint8_t repeat = (y & 3) == 0 ? 2 : 1;
 		TandyExpandRow(src, expandedRow);
@@ -382,6 +409,70 @@ static void I_DrawBuffer(uint8_t __far* buffer)
 		} while (--repeat);
 		src += PACKED_STRIDE;
 	}
+}
+#endif
+
+#if defined TANDY_FAST_DRAW
+// DS:SI reads three packed bytes for six RGBI pixels. Compare the entire
+// group before skipping either bank. The two lookup words produce exactly
+// p0 p0 | p1 p2 | p3 p3 | p4 p5, in the same order as TandyExpandRow.
+// The 16-bit DOS medium model keeps near data in SS (DGROUP).
+static void TandyPresentRow(const uint8_t __far* src, uint16_t dstOffset,
+                            uint16_t dstSegment, int16_t twin);
+#pragma aux TandyPresentRow = \
+    "push ds" "push es" "push bp" "mov bp,bx" "mov ds,dx" "mov es,ax" \
+    "cld" "mov cx,20" \
+    "next_group:" "lodsw" "mov dl,[si]" \
+    "cmp ax,9598[si]" "jne changed" "cmp dl,9600[si]" "je advance" \
+    "changed:" "mov 9598[si],ax" "mov 9600[si],dl" \
+    "mov bl,al" "xor bh,bh" "shl bx,1" "mov dh,ah" "mov ax,ss:expand_left[bx]" \
+    "mov bl,dh" "xor bh,bh" "shl bx,1" "mov bx,ss:expand_right[bx]" \
+    "or ah,bl" "mov bl,bh" "mov bh,dl" \
+    "mov es:[di],ax" "mov es:2[di],bx" \
+    "or bp,bp" "jz advance" "mov es:[bp+di],ax" "mov es:2[bp+di],bx" \
+    "advance:" "inc si" "add di,4" "loop next_group" \
+    "pop bp" "pop es" "pop ds" \
+    parm [dx si] [di] [ax] [bx] modify [ax bx cx dx si di];
+
+static void TandyPresentView(const uint8_t __far* src)
+{
+    // Eight source rows cover ten screen rows, five in each 8 KiB bank.
+    static const uint16_t offsets[8] = {0,80,0x2000+80,160,0x2000+160,0x2000+240,320,0x2000+320};
+    static const int16_t twins[8] = {0x2000,0,0,0,80-0x2000,0,0,0};
+    uint8_t __far* dst = videomemory;
+    for (uint16_t y = 0; y < SCREENHEIGHT - ST_HEIGHT; y += 8)
+    {
+        for (uint16_t i = 0; i < 8; ++i)
+        {
+            TandyPresentRow(src, D_FP_OFF(dst) + offsets[i], D_FP_SEG(dst), twins[i]);
+            src += PACKED_STRIDE;
+        }
+        dst += 5 * PLANEWIDTH;
+    }
+}
+#endif
+
+static void I_DrawBuffer(uint8_t __far* buffer)
+{
+#if defined VIDEO_MODE_TANDY
+    const uint16_t height = drawStatusBar ? SCREENHEIGHT : SCREENHEIGHT - ST_HEIGHT;
+#if defined TANDY_FAST_DRAW
+    if (tandy_fastdraw && buffer == _s_screen && view_synced)
+    {
+        TandyPresentView(buffer);
+        if (drawStatusBar)
+            TandyPresentReference(buffer, SCREENHEIGHT - ST_HEIGHT, SCREENHEIGHT);
+    }
+    else
+    {
+        TandyPresentReference(buffer, 0, height);
+        view_synced = tandy_fastdraw && buffer == _s_screen;
+        if (view_synced)
+            _fmemcpy(buffer + FRAME_BYTES, buffer, VIEW_BYTES);
+    }
+#else
+    TandyPresentReference(buffer, 0, height);
+#endif
 #elif defined __WATCOMC__ && defined _M_I86 && defined XT_EXPERIMENTAL_ASM
 	uint16_t height = drawStatusBar ? SCREENHEIGHT : SCREENHEIGHT - ST_HEIGHT;
 	XT_CopyRows(buffer, videomemory, height / 2);
@@ -640,6 +731,21 @@ static void R_DrawTandyFastWall(const draw_column_vars_t *dcvars)
 }
 #endif
 
+#if defined TANDY_FAST_DRAW
+// A 30-column flat fills one aligned word per row. Expand the solid
+// RGBI pair once and keep the far pointer in registers for the whole span.
+static void TandyFillFlat(uint8_t color, uint8_t __far* out, uint16_t count);
+#pragma aux TandyFillFlat = \
+    "push es" "mov es,dx" "mov ah,al" "mov bx,cx" \
+    "shr cx,1" "shr cx,1" "jcxz flat_tail" \
+    "flat_group:" "mov es:[si],ax" "mov es:60[si],ax" \
+    "mov es:120[si],ax" "mov es:180[si],ax" "add si,240" "loop flat_group" \
+    "flat_tail:" "and bx,3" "jz flat_done" \
+    "flat_row:" "mov es:[si],ax" "add si,60" "dec bx" "jnz flat_row" \
+    "flat_done:" "pop es" \
+    parm [al] [dx si] [cx] modify [ax bx cx si];
+#endif
+
 #if defined VIDEO_MODE_TANDY && defined C_ONLY
 /* True RGBI solid wall drawer. The game still computes original
  * projected top/bottom clipping; sprites, floor, sky, masked midtextures
@@ -652,6 +758,13 @@ void R_DrawTandySolidWall(uint8_t rgbicolor, const draw_column_vars_t *v)
     uint8_t __far* out;
     if (rows <= 0) return;
     out = _s_screen + v->yl*PACKED_STRIDE + v->x*BYTES_PER_COLUMN;
+#if defined TANDY_FAST_DRAW
+    if (tandy_fastdraw)
+    {
+        TandyFillFlat(rgbicolor, out, rows);
+        return;
+    }
+#endif
 #if BYTES_PER_COLUMN == 2
     {
         const uint16_t pair = (uint16_t)rgbicolor * 0x101u;
@@ -746,7 +859,15 @@ void R_DrawColumnFlat(uint8_t color, const draw_column_vars_t *dcvars)
 	if (count <= 0)
 		return;
 
-	dest = _s_screen + (dcvars->yl * PACKED_STRIDE) + dcvars->x * BYTES_PER_COLUMN;
+	uint8_t __far* out = _s_screen + dcvars->yl * PACKED_STRIDE + dcvars->x * BYTES_PER_COLUMN;
+#if defined TANDY_FAST_DRAW
+	if (tandy_fastdraw)
+	{
+		TandyFillFlat(tandy_flat_solid[color], out, count);
+		return;
+	}
+#endif
+	dest = out;
 
 	R_DrawColumnFlat2(color, dcvars->yl, count);
 }

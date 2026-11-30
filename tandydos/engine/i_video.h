@@ -35,6 +35,10 @@ void I_ReloadPalette(void);
 void I_SetPalette(int8_t pal);
 void I_FinishUpdate(void);
 
+#if defined VIDEO_MODE_TANDY && VIEWWINDOWWIDTH == 30 && defined __WATCOMC__ && defined _M_I86
+#define TANDY_FAST_DRAW
+extern uint8_t tandy_fastdraw;
+#endif
 
 void R_DrawColumnSprite(const draw_column_vars_t *dcvars);
 void R_DrawColumnWall(const draw_column_vars_t *dcvars);

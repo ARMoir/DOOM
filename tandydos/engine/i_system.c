@@ -34,6 +34,7 @@
 #include "a_taskmn.h"
 #include "d_main.h"
 #include "i_system.h"
+#include "i_video.h"
 #include "globdata.h"
 
 
@@ -415,6 +416,26 @@ void I_Error (const char *error, ...)
 	exit(1);
 }
 
+static uint32_t play_frames, play_realtics, previous_present;
+static boolean have_level_frame;
+
+void I_TimeDemoFrame(boolean in_level, boolean wipe)
+{
+	if (in_level)
+	{
+		uint32_t now = I_GetTime();
+		// A wipe finishes at this timestamp. The next frame includes the
+		// normal game logic, sound, world and HUD drawing, and video copy.
+		if (!wipe && have_level_frame)
+		{
+			play_realtics += now - previous_present;
+			++play_frames;
+		}
+		previous_present = now;
+	}
+	have_level_frame = in_level;
+}
+
 void I_EndTimedemo(uint32_t gametics, uint32_t realtics)
 {
 	uint32_t fps = realtics ? TICRATE * 1000UL * gametics / realtics : 0;
@@ -422,5 +443,15 @@ void I_EndTimedemo(uint32_t gametics, uint32_t realtics)
 	printf("Timed %lu gametics in %lu realtics = %lu.%03lu frames per second\n",
 	       (unsigned long)gametics, (unsigned long)realtics,
 	       (unsigned long)(fps / 1000), (unsigned long)(fps % 1000));
+#if defined TANDY_FAST_DRAW
+	printf("Tandy drawing: %s\n", tandy_fastdraw ? "fast" : "reference");
+#endif
+	if (play_realtics)
+	{
+		fps = TICRATE * 1000UL * play_frames / play_realtics;
+		printf("Play %lu frames in %lu realtics = %lu.%03lu FPS (after entry)\n",
+		       (unsigned long)play_frames, (unsigned long)play_realtics,
+		       (unsigned long)(fps / 1000), (unsigned long)(fps % 1000));
+	}
 	exit(0);
 }

@@ -3,21 +3,21 @@
 > **TANDY DOOM BIBLE — REQUIRED READING FOR CONTRIBUTORS & AI AGENTS**  
 > **[Read the design bible](docs/TANDY_DOOM_BIBLE.md)** and **[root agent instructions](AGENTS.md)** before modifying Tandy graphics, renderer, input or audio. Our direction is **“Less texture. More DOOM. Faster on real Tandy hardware.”** Prioritize radical visual simplicity, gameplay identity and real ~7 MHz V20 responsiveness over VGA fidelity. Passing emulator tests alone is **not** proof of visual quality or real hardware speed.
 
-This fork builds single-player DOOM Episode 1 for real-mode DOS on an 8088, 8086 or NEC V20. On a Tandy 1000 EX with 640 KB installed, run **`DOOM`** and keep `DOOMT16.WAD` in the game directory. The new 8086 launcher detects VGA, then native Tandy RGBI video, otherwise falls back to CGA; `DOOM -tandy` forces the preferred 16-color Tandy renderer. The game includes monsters, weapons, the automap and PC speaker effects.
+On a Tandy 1000 EX with 640 KB, extract the complete release ZIP into one directory on the CompactFlash card and run **`DOOM`**. Tandy detection selects the fast 30-column renderer, simplified Hangar art in `DOOMTS.WAD`, shaded ordinary walls, the Classic HUD and PSG effects. Doors, steps, switches, computers, hazard edges and doorway framing use the authored SIM artwork. VGA and CGA still select their own overlays and WADs.
 
 Download the newest **DOOM-DOS.zip** from [GitHub Releases](https://github.com/ARMoir/DOOM/releases/latest), unzip it to a single directory on the CompactFlash card, and run **`DOOM`**. The release contains one launchable `DOOM.EXE` and four internal `.OVL` renderer programs; DOS loads just the one it needs so the launcher does not remain in conventional memory. Each push to `master` compiles the selector and all four renderers, tests the automatic and manual display choices with **96-tic smoke tests** in DOSBox-X, and publishes a new downloadable DOS release. Only after the new ZIP is confirmed does the workflow delete older releases and obsolete DOOM-DOS Actions artifacts. For the longer emulator check, use `python tandydos/smoke.py --emulator PATH --game DIRECTORY --full`.
 
 | DOS command | Renderer overlay | Video mode | Game data |
 | --- | --- | --- | --- |
 | `DOOM` | Auto-selected | Detects VGA, Tandy, or CGA | Matching WAD |
-| `DOOM -tandy` | `DOOMTGA.OVL` | Fullscreen Tandy 160×200, 16 RGBI colors, fast 30-column renderer | `DOOMT16.WAD` |
+| `DOOM -tandy` | `DOOMTGA.OVL` | Fullscreen Tandy 160×200, 16 RGBI colors, fast 30-column renderer with shaded SIM walls | `DOOMTS.WAD` |
 | `DOOM -tandyhi` | `DOOMTGH.OVL` | Fullscreen Tandy 16-color, 60-column high-detail renderer | `DOOMT16.WAD` |
 | `DOOM -cga` | `DOOMCGA.OVL` | CGA 320×200, four colors, F5 changes palette | `DOOM4.WAD` |
 | `DOOM -vga` | `DOOMVGA.OVL` | VGA 320×200, 256 colors | `DOOM1.WAD` |
 
-Use `DOOM -detect` to inspect autodetection, or `DOOM -video auto|tandy|tandyhi|cga|vga` to override it. Other DOOM arguments pass through unchanged.
+Run `BENCH FPS` on the EX to compare the default with reference drawing. The DOS logs report both the complete Hangar run and the frame rate after the entry melt. Use `DOOM -detect` to inspect autodetection, or `DOOM -video auto|tandy|tandyhi|cga|vga` to override it. Other DOOM arguments pass through unchanged.
 
-To prepare the same folder on a modern PC with Python 3, run `python tandydos/prepare.py --out DOOMDOS` from a checkout. To prepare only the EX version, add `--mode tandy`. The script packages the [mode-specific executables](tandydos/bin) as `.OVL` files and includes the new `DOOM.EXE` selector, verifies the [upstream shareware archives](https://github.com/FrenkelS/Doom8088/releases/tag/v20260304), and packs the native Tandy artwork. With existing release ZIPs, pass `--archives DIRECTORY`.
+To prepare the same folder locally, compile this revision with `python tandydos/build.py --watcom PATH --out build/exe`, then run `python tandydos/prepare.py --bin build/exe --out DOOMDOS`. Add `--mode tandy` to the preparation command for a Tandy-only package. The script packages the freshly built selector and overlays, verifies the [upstream shareware archives](https://github.com/FrenkelS/Doom8088/releases/tag/v20260304), and packs the native Tandy artwork. With existing release ZIPs, pass `--archives DIRECTORY`.
 
 Use the arrows to move, Ctrl to fire, Space to open doors, Tab for the automap, and F10 to return to DOS. To measure your EX, run `DOOM -tandy -timedemo demo3` and compare with `DOOM -cga -timedemo demo3`. The benchmark prints its frame rate at the DOS prompt. Episode 1 uses flat floors and ceilings. The port omits savegames, music, multiplayer and later episodes.
 
@@ -277,7 +277,7 @@ A/B testing before replacing this baseline.
 
 ## Tandy Clean: optional original-art wall experiment
 
-Classic mode (`DOOM -tandyhi -textures classic`) retains the Build #20 world textures and original EGA lighting tables. **Clean** mode (`DOOM -tandyhi -textures clean`) loads the separate `DOOMTC.WAD`. This offline-only experiment picks five common wall-texture families through `TEXTURE1` and `PNAMES` and suppresses isolated pixels surrounded by at least three matching neighbors, keeping prominent edges and all existing color codes/lighting. Actual texture/patch names and changed-pixel counts are in `CLEAN.TXT`. It does not contain any Wolfenstein art. Both modes use the same improved title/HUD, fullscreen display and PSG. **Classic is always the default**, and neither mode needs more runtime memory or CPU work.
+Classic mode (`DOOM -tandyhi -textures classic`) retains the Build #20 world textures and original EGA lighting tables. **Clean** mode (`DOOM -tandyhi -textures clean`) loads the separate `DOOMTC.WAD`. This offline-only experiment picks five common wall-texture families through `TEXTURE1` and `PNAMES` and suppresses isolated pixels surrounded by at least three matching neighbors, keeping prominent edges and all existing color codes/lighting. Actual texture/patch names and changed-pixel counts are in `CLEAN.TXT`. It does not contain any Wolfenstein art. Both modes use the same improved title/HUD, fullscreen display and PSG. Select `-tex classic` or `-tex clean` explicitly on the fast Tandy renderer.
 
 
 ## Physical Tandy feedback: stable flats, responsiveness, quieter sound
@@ -333,7 +333,7 @@ patch names and chosen color indices.
 
 This is original artwork influenced by Wolfenstein's clear shapes and
 DOOM's industrial look, **not a redistribution of Wolfenstein artwork**.
-Classic remains the default. On 7 MHz hardware the art conversion has
+Select `-tex art` for this profile. Its offline conversion has
 zero runtime filtering cost and identical game mechanics.
 
 
@@ -442,9 +442,12 @@ Floors and ceilings use the port's solid-color renderer.
 
 | DOS command | What you see |
 | --- | --- |
-| `DOOM -tand -tex sim` | Simplified Hangar with the Classic HUD |
+| `DOOM` | Tandy auto selects SIM with shaded ordinary walls and the Classic HUD |
+| `DOOM -walls near` | Keep ordinary wall artwork up close and shade it at a distance |
+| `DOOM -tand -tex sim` | Textured SIM walls at all distances, with the Classic HUD |
 | `DOOM -tand -tex sim -hudcontrast` | Bright ammo, health and armor digits, with white labels on black |
 | `DOOM -tand -tex sim -nofastwalls` | The same art with the original wall sampler |
+| `BENCH FPS` | Time the default and reference draw paths on identical Hangar art. `DRAWNEW.LOG` and `DRAWREF.LOG` include the full run and gameplay after entry. |
 | `BENCH SIM` | Two runs of the same 96-tic E1M1 demo. Timings go to `SIMFAST.LOG` and `SIMREF.LOG`. |
 
 The host bakes each complete wall into one patch. The EX can load its

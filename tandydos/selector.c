@@ -70,7 +70,7 @@ static enum video_mode detect_video(void)
     return VIDEO_CGA;
 }
 
-static const char *overlay_for(enum video_mode mode)
+static char *overlay_for(enum video_mode mode)
 {
     switch (mode) {
         case VIDEO_TANDY: return "DOOMTGA.OVL";
@@ -107,7 +107,7 @@ static void help(void)
 {
     puts("DOOM for DOS / 8086 / Tandy 1000 / CGA / VGA");
     puts("Usage: DOOM [display switch] [game arguments]");
-    puts("  (no switch)    Detect VGA, then Tandy; otherwise CGA");
+    puts("  (no switch)    Auto video. Tandy uses fast SIM graphics.");
     puts("  -tandy/-tand   Tandy 160x200 / 16 colors, fast");
     puts("  -tandyhi       Tandy 160x200 / 16 colors, detailed");
     puts("  -cga           Force CGA 320x200 / 4 colors");
@@ -120,6 +120,7 @@ static void help(void)
     puts("  -walls MODE    on / near / off (sim only; flat keeps cues)");
     puts("  -tex flat      Alias for -tex sim -walls off");
     puts("  -nofastwalls   Disable default fast walls in sim mode");
+    puts("  -refdraw       Use reference drawing in Tandy fast mode");
     puts("  Example: DOOM -tand -tex sim");
     puts("  -fastwalls     4-row wall sampling in minimal or sim");
     puts("  -hudcontrast   Bright digits and labels in Tandy sim");
@@ -136,16 +137,18 @@ int main(int argc, char **argv)
 {
     enum video_mode override = VIDEO_AUTO;
     enum video_mode detected, selected, parsed;
-    const char *overlay, *wad;
-    const char *launch_args[MAX_ARGS + 1];
-    int i, count = 1, detect_only = 0, texture_mode = 0, fastwalls = 0, no_fastwalls = 0;
+    char *overlay;
+    const char *wad;
+    char *launch_args[MAX_ARGS + 1];
+    static char *const profiles[] = {"classic", "clean", "art", "minimal", "sim"};
+    int i, count = 1, detect_only = 0, texture_mode = -1, fastwalls = 0, no_fastwalls = 0;
     int hudcontrast = 0;
-    int wallmode = 0; /* 0=ordinary, 1=flat/off, 2=distance-adaptive */
+    int wallmode = -1; /* 0=ordinary, 1=flat/off, 2=distance-adaptive */
     int flat_alias = 0;
     FILE *fp;
 
     for (i = 1; i < argc; ++i) {
-        const char *arg = argv[i];
+        char *arg = argv[i];
         if (same(arg, "-help") || same(arg, "/?") || same(arg, "-h")) {
             help();
             return 0;
@@ -177,17 +180,13 @@ int main(int argc, char **argv)
             if (++i >= argc || (!same(argv[i],"classic") && !same(argv[i],"clean") && !same(argv[i],"art") && !same(argv[i],"minimal") && !same(argv[i],"sim") && !same(argv[i],"flat"))) {
                 fputs("Use -tex classic, clean, art, minimal, sim or flat.\n", stderr); return 2;
             }
-            if (count + 2 >= MAX_ARGS) return 2;
-            if (same(argv[i], "flat")) {
-                flat_alias = 1;
+            flat_alias = same(argv[i], "flat");
+            if (flat_alias) {
                 texture_mode = 4;
-                wallmode = 1;
             }
             else texture_mode = same(argv[i], "clean") ? 1 :
                            (same(argv[i], "art") ? 2 :
                             (same(argv[i], "minimal") ? 3 : (same(argv[i], "sim") ? 4 : 0)));
-            launch_args[count++] = "-textures";
-            launch_args[count++] = flat_alias ? "sim" : argv[i];
             continue;
         }
         if (same(arg, "-walls")) {
@@ -196,7 +195,6 @@ int main(int argc, char **argv)
             else if (same(argv[i], "off")) wallmode = 1;
             else if (same(argv[i], "near")) wallmode = 2;
             else { fputs("-walls requires on, near, or off.\n",stderr); return 2; }
-            flat_alias = 0;
             continue;
         }
         if (same(arg, "-fastwalls")) fastwalls = 1;
@@ -218,6 +216,12 @@ int main(int argc, char **argv)
             printf("Override: %s\n", mode_name(selected));
         return 0;
     }
+    if (texture_mode < 0) {
+        // Preserve the explicit detail overlay's original profile.
+        texture_mode = selected == VIDEO_TANDY ? 4 : 0;
+        if (wallmode < 0 && selected == VIDEO_TANDY) wallmode = 1;
+    }
+    if (wallmode < 0) wallmode = flat_alias ? 1 : 0;
     if (fastwalls && ((texture_mode != 3 && texture_mode != 4) ||
                       (selected != VIDEO_TANDY && selected != VIDEO_TANDY_HI))) {
         fputs("-fastwalls requires Tandy mode and minimal/sim graphics.\n",stderr);
@@ -251,8 +255,15 @@ int main(int argc, char **argv)
         return 3;
     }
     fclose(fp);
+    if (count + (texture_mode != 0 ? 2 : 0) + (wallmode ? 2 : 0) > MAX_ARGS) {
+        fputs("Too many DOOM command-line arguments.\n", stderr);
+        return 2;
+    }
+    if (texture_mode != 0) {
+        launch_args[count++] = "-textures";
+        launch_args[count++] = profiles[texture_mode];
+    }
     if (wallmode) {
-        if (count + 2 >= MAX_ARGS) return 2;
         launch_args[count++] = "-walls";
         launch_args[count++] = wallmode == 1 ? "off" : "near";
     }
@@ -261,12 +272,9 @@ int main(int argc, char **argv)
     printf("Video: %s%s\n", mode_name(selected),
            override == VIDEO_AUTO ? " (auto)" : " (forced)");
     if (selected == VIDEO_TANDY || selected == VIDEO_TANDY_HI)
-        printf("Textures: %s\n", texture_mode == 4 ? "sim" :
-               (texture_mode == 3 ? "minimal" :
-               (texture_mode == 2 ? "art" :
-                (texture_mode == 1 ? "clean" : "classic"))));
-    if (wallmode) printf("Walls: %s (important detail retained)\n",
-                        wallmode == 1 ? "off/shaded" : "near/LOD");
+        printf("Textures: %s\n", profiles[texture_mode]);
+    if (texture_mode == 4) printf("Walls: %s\n",
+        wallmode == 1 ? "off/shaded" : wallmode == 2 ? "near/LOD" : "on/textured");
     if (fastwalls || (texture_mode == 4 && !no_fastwalls))
         puts("Fast walls: 4-row grouped texture sampling (textured cues only)");
     fflush(stdout);

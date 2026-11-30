@@ -14,19 +14,28 @@ class TestTandyShadedWalls(unittest.TestCase):
         self.assertNotIn("colormap[",block)
         self.assertNotIn("source[",block)
     def test_important_gameplay_materials_remain_textured(self):
-        for prefix in ("DOOR","EXIT","STEP","SW1","SW2","SWIT",
-                       "COMP","TEK","SUPPORT","LITE","SLAD"):
-            self.assertIn('"'+prefix+'"',DATA)
-        self.assertIn("return 0;",DATA)
-        self.assertIn("R_TandyUseSolid(texture)",DRAW)
-        self.assertIn("R_DrawSegTextureColumn(textoptexture",DRAW)
-        self.assertIn("R_DrawSegTextureColumn(texbottomtexture",DRAW)
+        import re
+        block = DATA.split("static uint8_t TandyClassifyMaterial(", 1)[1].split("\n}", 1)[0]
+        self.assertIn("_fmemcpy(name, texture_name, sizeof(name))", block)
+        self.assertTrue(block.rstrip().endswith("return 0;"))
+        prefixes = re.findall(r'memcmp\(name, "(\w+)", \d+\)', block)
+        self.assertTrue(prefixes)
+        for landmark in ("BIGDOOR2", "BIGDOOR4", "DOOR3", "EXITDOOR", "EXITSIGN",
+                         "STEP1", "STEP6", "SW1STRTN", "SW2STRTN", "COMPTALL",
+                         "TEKWALL1", "SUPPORT2", "LITE3", "SLADWALL", "NUKE24", "PLANET1",
+                         "BRNBIGC", "BRNBIGL", "BRNBIGR"):
+            self.assertFalse(landmark.startswith(tuple(prefixes)), landmark)
+        self.assertIn('memcmp(name, "STARGR1", 7)', block.split("return 0;", 1)[0])
+        self.assertIn('memcmp(name, "BROWNGRN", 8)', block.split("return 0;", 1)[0])
+        self.assertIn('memcmp(name, "BROWN1", sizeof("BROWN1"))', block.split("return 0;", 1)[0])
+        self.assertIn("R_DrawWallTier(textoptexture", DRAW)
+        self.assertIn("R_DrawWallTier(texbottomtexture", DRAW)
     def test_no_bsp_or_gameplay_rewrite(self):
         self.assertIn("R_TandyMaterialCode",DRAW)
-        self.assertIn("requires_texcoords = false;",DRAW)
+        self.assertIn("!(use_solid && all_solid)",DRAW)
         self.assertIn("!maskedtexture",DRAW)
         self.assertIn("rw_scale",DRAW)
-    def test_switches_and_mode_are_opt_in(self):
+    def test_switches_are_available(self):
         self.assertIn('same(argv[i], "flat")',SELECT)
         self.assertIn('"-walls"',SELECT)
         self.assertIn('"near"',SELECT)

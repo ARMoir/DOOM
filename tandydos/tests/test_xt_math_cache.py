@@ -31,6 +31,16 @@ def c_fixedmul(a, b):
     return signed32(result)
 
 class FixedPointTests(unittest.TestCase):
+    def test_first_octant_word_division(self):
+        for n in range(65536):
+            high = n >> 5
+            low = (((n & 255) << 8) << 3) & 65535
+            dividend = (high << 16) | low
+            self.assertEqual(dividend, n * 2048)
+            for d in (max(1, n), max(1, n + (65535 - n) // 2), 65535):
+                self.assertLess(high, d)  # The 8086 DIV quotient fits in AX.
+                self.assertEqual(dividend // d, (n * 2048) // d)
+
     def test_integer_aligned_multipliers(self):
         rng = random.Random(8088)
         for integer in [-32768, -33, -2, -1, 0, 1, 2, 5, 64, 32767]:

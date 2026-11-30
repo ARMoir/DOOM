@@ -35,6 +35,14 @@ class TandyFullscreenTests(unittest.TestCase):
         nibbles = [v for byte in out for v in (byte >> 4, byte & 15)]
         self.assertEqual(set(nibbles), set(range(16)))
 
+    def test_paired_lookup_words_match_all_input_nibbles(self):
+        for a in range(256):
+            left = ((a & 15) << 12) | (a & 0xf0) | (a >> 4)
+            for b in range(256):
+                right = ((b & 15) * 0x1100) | (b >> 4)
+                self.assertEqual((left & 255, (left >> 8) | (right & 255), right >> 8),
+                                 ((a >> 4) * 17, ((a & 15) << 4) | (b >> 4), (b & 15) * 17))
+
     def test_vertical_mapping_and_status_boundary(self):
         for height, expected in ((128, 160), (160, 200)):
             dst = sum(2 if y % 4 == 0 else 1 for y in range(height))

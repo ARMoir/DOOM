@@ -216,6 +216,8 @@ static void D_Display (void)
     else
         // normal update
         I_FinishUpdate ();              // page flip or blit buffer
+    if (_g_timingdemo)
+        I_TimeDemoFrame(_g_gamestate == GS_LEVEL, wipe);
 }
 
 

@@ -2,6 +2,10 @@ DOOM FOR TANDY 1000, CGA AND VGA - DOS AUTOMATIC VIDEO
 
 Run DOOM at the DOS prompt. It detects VGA, then native
 Tandy graphics, otherwise chooses the 4-color CGA driver.
+On the EX, DOOM automatically loads the fast 30-column renderer,
+DOOMTS.WAD, shaded ordinary walls, detailed landmarks, and PSG effects.
+Use BENCH FPS to compare the new and reference drawing paths.
+DRAWNEW.LOG and DRAWREF.LOG report the full run and gameplay after entry.
 
 COMMAND LINE:
   DOOM                  Automatically choose video
@@ -19,7 +23,8 @@ DOOM -detect incorrectly reports CGA, force -tandy.
 
 Keep DOOM.EXE, the four .OVL renderer files, and their
 corresponding WADs TOGETHER in the same DOS directory:
-  DOOMTGA.OVL / DOOMTGH.OVL --> DOOMT16.WAD
+  DOOMTGA.OVL                --> DOOMTS.WAD (or -tex classic: DOOMT16.WAD)
+  DOOMTGH.OVL                --> DOOMT16.WAD (or -tex sim: DOOMTS.WAD)
   DOOMCGA.OVL                --> DOOM4.WAD
   DOOMVGA.OVL                --> DOOM1.WAD
 
@@ -178,11 +183,14 @@ Check the white stair edges, EXIT sign, switch and nukage border.
 BENCH SIM times a 96-tic Hangar route twice. SIMFAST.LOG contains the
 four-row result. SIMREF.LOG uses the original sampler on the same art.
 
-RESEARCH EXPERIMENT: SIMPLE SHADED WALLS / DISTANCE LOD:
+TANDY WALL DETAIL:
   DOOM -tand -tex sim              Current baseline textures
-  DOOM -tand -tex flat             Flat shaded ordinary walls (fast test)
+  DOOM -tand -tex flat             Same wall and art settings as bare DOOM
   DOOM -tand -tex sim -walls near  Textured near, flat far
   DOOM -tandyhi -tex flat          High detail flat comparison
+  DOOM -walls near                 More detail on nearby ordinary walls
+  DOOM -tex classic                Original Tandy artwork
+  DOOM -refdraw                    Reference drawing on the same art
 This retains doors/steps/switches/exits/computer panels as textures.
 DOOM BSP geometry, weapons, HUD and maps are unchanged.
 Test real EX speed and look; Game Boy numbers are NOT Tandy results.

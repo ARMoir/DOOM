@@ -67,6 +67,9 @@ jobs:
       - name: Smoke-test DOS auto/forced video and Tandy/PC audio modes
         run: python tandydos/smoke.py --emulator .dos-tools/dosbox/mingw-build/mingw-sdl2/dosbox-x.exe --game build/DOOMDOS
 
+      - name: Compare native Tandy video banks in Hangar and E1M7
+        run: python tandydos/tests/verify_tandy_video.py --watcom .dos-tools/watcom --emulator .dos-tools/dosbox/mingw-build/mingw-sdl2/dosbox-x.exe --game build/DOOMDOS
+
       - name: Publish playable DOS build
         id: publish
         uses: actions/upload-artifact@v4
@@ -97,6 +100,9 @@ jobs:
             Includes one DOOM.EXE selector with automatic and forced video modes,
             Tandy 160x200 (fast and high detail), CGA, VGA,
             and automatic Tandy 3-tone-plus-noise or PC speaker sound.
+            On a native Tandy, run DOOM for fast shaded SIM graphics and
+            textured landmarks. BENCH FPS compares both drawing paths
+            in Hangar and reports full-run and post-entry frame rates.
             Original low-CPU Tandy background music yields to effects.
             Supports -sound auto/tandy/pc, -nomusic, -nosfx, -nosound.
             and matching shareware Episode 1 data. Built and smoke-tested

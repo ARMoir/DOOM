@@ -49,6 +49,7 @@
 #include "m_fixed.h"
 #include "st_stuff.h"
 #include "i_system.h"
+#include "i_video.h"
 #include "g_game.h"
 #include "m_random.h"
 
@@ -753,11 +754,25 @@ static CONSTFUNC int16_t SlopeDiv(uint32_t num, uint32_t den)
 }
 
 
+#if defined TANDY_FAST_DRAW
+// In the first octant n <= d, so the 11-bit slope fits in AX. Form
+// n * 2048 in DX:AX without the eleven-step 32-bit shift loop.
+static uint16_t OctantSlope(uint16_t n, uint16_t d);
+#pragma aux OctantSlope = \
+    "mov dx,ax" "mov cl,5" "shr dx,cl" \
+    "mov ah,al" "xor al,al" "shl ax,1" "shl ax,1" "shl ax,1" \
+    "div bx" parm [ax] [bx] value [ax] modify [cx dx];
+#endif
+
 static CONSTFUNC int16_t SlopeDiv16(uint16_t n, uint16_t d)
 {
 	if (d == 0)
 		return SLOPERANGE;
 
+#if defined TANDY_FAST_DRAW
+	if (tandy_fastdraw && n <= d)
+		return OctantSlope(n, d);
+#endif
 	const uint16_t ans = ((uint32_t)n * SLOPERANGE) / d;
 
 	return (ans <= SLOPERANGE) ? ans : SLOPERANGE;
@@ -1928,32 +1943,22 @@ static const byte __far* R_ComposeColumn(const int16_t texture, const texture_t 
  * real height / tier clipping. 0=texture; 1=flat; 2=flat only at
  * distance. Important textured cues are always preserved.
  */
-static int16_t R_TandyUseSolid(int16_t texture)
+static uint8_t R_TandyShadedWallColor(uint8_t c)
 {
-    int16_t mode = I_TandyWallMode();
-    if (!mode || !R_TandyMaterialCode(texture)) return 0;
-    if (mode == 2 && rw_scale >= (FRACUNIT / 2)) return 0;
-    return 1;
-}
-static uint8_t R_TandyShadedWallColor(int16_t texture)
-{
-    uint8_t c = R_TandyMaterialCode(texture);
     /* Keep 16-color industrial identities with bold differences.
      * Flat and near modes apply a single coarse brightness tier
      * per visible segment, rather than per-pixel colormap sampling.
      */
     if (rw_lightlevel < 80 || rw_scale < (FRACUNIT / 8))
     {
-        if (c == 7) c = 8;
-        else if (c == 6) c = 8;
-        else if (c == 2) c = 0;
-        else c = 0;
+        // Keep a dark green wall distinct from adjoining black voids.
+        if (c != 2) c = 8;
     }
     else if (rw_lightlevel >= 192 && rw_scale >= FRACUNIT)
     {
         if (c == 7) c = 15;
         else if (c == 2) c = 10;
-        else if (c == 6) c = 14;
+        // Bright brown RGBI is yellow. Keep yellow for authored signs and trim.
     }
     return (uint8_t)((c << 4) | c);
 }
@@ -1961,13 +1966,6 @@ static uint8_t R_TandyShadedWallColor(int16_t texture)
 
 static void R_DrawSegTextureColumn(const texture_t __far* tex, int16_t texture, int16_t texcolumn, draw_column_vars_t* dcvars)
 {
-#if defined VIDEO_MODE_TANDY
-    if (R_TandyUseSolid(texture))
-    {
-        R_DrawTandySolidWall(R_TandyShadedWallColor(texture), dcvars);
-        return;
-    }
-#endif
     if (tex->column_data_offset)
     {
         int16_t patch_num;
@@ -2000,6 +1998,19 @@ static void R_DrawSegTextureColumn(const texture_t __far* tex, int16_t texture, 
 }
 #endif
 
+#if defined VIDEO_MODE_TANDY
+static void R_DrawWallTier(const texture_t __far* tex, int16_t texture, int16_t column,
+                           draw_column_vars_t* dc, uint8_t material)
+{
+    if (material)
+        R_DrawTandySolidWall(R_TandyShadedWallColor(material), dc);
+    else
+        R_DrawSegTextureColumn(tex, texture, column, dc);
+}
+#else
+#define R_DrawWallTier(tex, texture, column, dc, material) R_DrawSegTextureColumn(tex, texture, column, dc)
+#endif
+
 //
 // R_RenderSegLoop
 // Draws zero, one, or two textures (and possibly a masked texture) for walls.
@@ -2014,6 +2025,16 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
     draw_column_vars_t dcvars;
     int16_t  texturecolumn = 0;   // shut up compiler warning
 
+#if defined VIDEO_MODE_TANDY
+    // Texture IDs are constant across this segment. Only the projected
+    // scale (and thus the distance decision) can change between columns.
+    const int16_t wall_mode = fixedcolormap ? 0 : I_TandyWallMode();
+    const uint8_t mid_material = wall_mode && midtexture ? R_TandyMaterialCode(midtexture) : 0;
+    const uint8_t top_material = wall_mode && toptexture ? R_TandyMaterialCode(toptexture) : 0;
+    const uint8_t bottom_material = wall_mode && bottomtexture ? R_TandyMaterialCode(bottomtexture) : 0;
+    const boolean all_solid = !maskedtexture && (!midtexture || mid_material) &&
+                             (!toptexture || top_material) && (!bottomtexture || bottom_material);
+#endif
     dcvars.colormap = R_LoadColorMap(rw_lightlevel);
 
     for ( ; rw_x < rw_stopx ; rw_x++)
@@ -2085,22 +2106,14 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
             fc_rwx = top;
         }
 
-        // Texture coordinate math is unnecessary if every visible
-        // tier uses flat materials. Keep it for important textured
-        // surfaces and masked midtextures (doors, stairs, switches).
-        if (segtextured)
-        {
-            boolean requires_texcoords = true;
+        // Masked midtextures and protected wall art always need real texture coordinates.
 #if defined VIDEO_MODE_TANDY
-            if (I_TandyWallMode() &&
-                !maskedtexture &&
-                (!midtexture || R_TandyUseSolid(midtexture)) &&
-                (!toptexture || R_TandyUseSolid(toptexture)) &&
-                (!bottomtexture || R_TandyUseSolid(bottomtexture)))
-                requires_texcoords = false;
+        const boolean use_solid = wall_mode == 1 || (wall_mode == 2 && rw_scale < FRACUNIT / 2);
+        if (segtextured && !(use_solid && all_solid))
+#else
+        if (segtextured)
 #endif
-            if (requires_texcoords)
-            {
+        {
             // calculate texture offset
 #if !defined FLAT_WALL
 			texturecolumn = rw_offset;
@@ -2121,7 +2134,6 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
 #endif
 
             dcvars.fracstep = FixedReciprocal((uint32_t)rw_scale) >> COLEXTRABITS;
-            }
         }
 
         // draw the wall tiers
@@ -2133,7 +2145,7 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
             dcvars.texturemid = rw_midtexturemid;
             //
 
-            R_DrawSegTextureColumn(texmidtexture, midtexture, texturecolumn, &dcvars);
+            R_DrawWallTier(texmidtexture, midtexture, texturecolumn, &dcvars, use_solid ? mid_material : 0);
 
             cc_rwx = VIEWWINDOWHEIGHT;
             fc_rwx = -1;
@@ -2157,7 +2169,7 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
                     dcvars.yh = mid;
                     dcvars.texturemid = rw_toptexturemid;
 
-                    R_DrawSegTextureColumn(textoptexture, toptexture, texturecolumn, &dcvars);
+                    R_DrawWallTier(textoptexture, toptexture, texturecolumn, &dcvars, use_solid ? top_material : 0);
 
                     cc_rwx = mid;
                 }
@@ -2186,7 +2198,7 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
                     dcvars.yh = yh;
                     dcvars.texturemid = rw_bottomtexturemid;
 
-                    R_DrawSegTextureColumn(texbottomtexture, bottomtexture, texturecolumn, &dcvars);
+                    R_DrawWallTier(texbottomtexture, bottomtexture, texturecolumn, &dcvars, use_solid ? bottom_material : 0);
 
                     fc_rwx = mid;
                 }

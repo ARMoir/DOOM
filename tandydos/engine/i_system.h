@@ -37,9 +37,11 @@
 #define __I_SYSTEM__
 
 #include "config.h"
+#include "doomtype.h"
 
 void I_InitTimer(void);
 int32_t I_GetTime(void);
+void I_TimeDemoFrame(boolean in_level, boolean wipe);
 
 _Noreturn void I_Quit(void);
 _Noreturn void I_EndTimedemo(uint32_t gametics, uint32_t realtics);
