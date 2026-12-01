@@ -84,3 +84,8 @@ The benchmark includes game logic, PSG effects, drawing and presentation. The fu
 ## Agent handoff contract
 
 Future agents MUST consult this file and `AGENTS.md` before touching the renderer, distinguish **implemented / partial / outstanding / platform-specific**, record any new optimization or bug in the AGENTS bug-fix register in the *same commit*, and append both measured wins and regressions here. Avoid turning this tracker into unverified performance claims. Preserve Build #40's SIM baseline and user-confirmed Tandy native arrow key support.
+
+
+## Follow-up on preserving detail at corners and pickups
+
+The default Tandy SIM renderer shades ordinary faces by the map line's orientation. The new hand and pickup paths use the 120-pixel packed view where the player needs detail. The timedemo still runs the original DOOM BSP, movement and combat. This change is sprite sampling at two detail levels. The proposed wall texture mipmaps and projection lookup experiments remain open. [Matched captures, emulator timings and EX benchmark commands](TANDY_DOOM_BIBLE.md#hangar-readability-on-the-tandy)

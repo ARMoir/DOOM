@@ -241,3 +241,18 @@ writeup, exact Build #40 status, emulator benchmark figures, V20 acceptance
 criteria and an ordered next-work list. Do not treat Game Boy DMA, HBlank,
 ROM banking, tile-pointers or an event-grid raycaster as drop-in Tandy
 features. Do not claim their FPS from a Tandy DOSBox emulator.
+
+## Hangar readability on the Tandy
+
+The fast world still projects 30 columns. Weapons and nearby pickups can use all 120 packed RGBI pixels across the view before it expands to the native 160-pixel display. This gives the pistol a visible slide and glove, the shotgun a wooden pump, the medkit a red cross, and loose shells two separate red cases. Barrels, dead marines and blood pools have their own shapes. The 42 revised frames share the original episode's sprite IDs, dimensions, anchors and lighting. No level edits ship in the WAD.
+
+Both Tandy overlays recognize these frames in `DOOMTS.WAD`. Fuzz uses ordinary masked posts. World objects retain the original drawseg depth and floor/ceiling clips. Near-item detail extends to 160 map units of view depth. Distant objects use the coarse column drawer. Plain walls use their original linedef direction and sector light, so turning the player or splitting a wall in the BSP keeps the corner in the same place. The renderer continues to texture door frames, stairs, switches, lights, computers and hazard edges.
+
+[Matched native RGBI captures](images/tandy-hangar-readability.png) show the same Hangar turn and two repeatable pickup/weapon scenes. Only the two test copies reposition objects.
+
+| DOSBox-X at 3,000 fixed cycles, 8086, no EMS/XMS | Build 42, full run | Updated SIM, full run | Build 42, after entry | Updated SIM, after entry |
+| --- | ---: | ---: | ---: | ---: |
+| Hangar, 96 tics | 14.117 FPS | 13.941 FPS | 17.500 FPS | 17.227 FPS |
+| E1M7, first 96 tics of DEMO3 | 15.924 FPS | 15.342 FPS | 20.151 FPS | 19.331 FPS |
+
+Full-run figures include level entry. The post-entry window contains 95 gameplay frames. The physical EX's supplied Classic logs report 1.610 FPS after entry at fast detail and 0.920 at full detail on DEMO3. To measure this SIM build on the hardware, run `BENCH FPS` and compare the `Play` lines in `DRAWNEW.LOG` and `DRAWREF.LOG`. Both passes stop after 96 tics.

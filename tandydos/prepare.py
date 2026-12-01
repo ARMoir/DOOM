@@ -530,6 +530,8 @@ def prepare(output, binaries, archives, modes):
                 (stage / "SIM.TXT").write_text(
                     "TANDY E1M1 - SIM MODE\n"
                     "DOOM (auto Tandy: fast SIM, shaded walls, detailed landmarks)\n"
+                    "SIM: packed-pixel pistol and shotgun, distinct gear and floor debris.\n"
+                    "Plain wall faces use direction for contrast at corners.\n"
                     "BENCH FPS (default/reference drawing on the same Hangar route)\n"
                     "DOOM -tand -tex sim\n"
                     "DOOM -tand -tex sim -hudcontrast (bright HUD digits and labels)\n"

@@ -66,8 +66,10 @@ class TestSim(unittest.TestCase):
         old=wad_lumps(src)[1];new=wad_lumps(out)[1]
         self.assertEqual(report["e1m1_wall_textures"],3)
         for k in (b"COLORMAP",b"E1M1",b"THINGS",b"LINEDEFS",
-                  b"SIDEDEFS",b"DEMO1",b"TITLEPIC",b"PISGA0",b"BRWP",b"BRGP",b"STAP"):
+                  b"SIDEDEFS",b"DEMO1",b"TITLEPIC",b"BRWP",b"BRGP",b"STAP"):
             self.assertEqual(old[k],new[k],k)
+        self.assertNotEqual(old[b"PISGA0"],new[b"PISGA0"])
+        self.assertEqual(old[b"PISGA0"][:8],new[b"PISGA0"][:8])
         self.assertEqual(new[b"PNAMES"][4:len(old[b"PNAMES"])], old[b"PNAMES"][4:])
         self.assertEqual(new[b"TEXTURE1"][:4], old[b"TEXTURE1"][:4])
         self.assertEqual([n for n,_,_ in wad_lumps(out)[0]][:len(expanded)],

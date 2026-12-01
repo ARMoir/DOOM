@@ -1,13 +1,14 @@
 """E1M1 SIM: simplified original DOOM walls, original HUD, outlined word-art.
 
 Pure offline WAD transformation. Leaves source maps, game logic, COLORMAP,
-title, STBAR, face/keys, digits, and original weapon sprites intact. This mode builds
+title, STBAR, face/keys and digits intact. This mode builds
 from Classic, not from the noisy prior Art experiment.
 """
 import struct
 from tandy_art import e1m1_wall_texture_uses, source_codes
 from minimal_art import minimal_pixel
 from sim_walls import bake_walls
+from sim_sprites import MASTERS, build_sprite
 
 # Tiny 5x7 bitmap font; original designs, not borrowed game graphics.
 FONT = {
@@ -284,9 +285,21 @@ def hangar_demo():
 def make_sim_wad(classic, wad_lumps, parse_patch_pixels, HEADER, ENTRY):
     order, lumps = wad_lumps(classic)
     uses = e1m1_wall_texture_uses(classic, order, lumps)
+    source = source_codes(lumps[b"COLORMAP"])
     replacements, additions, report = bake_walls(
-        lumps, uses, parse_patch_pixels, source_codes(lumps[b"COLORMAP"]),
+        lumps, uses, parse_patch_pixels, source,
         sim_material, sim_pixel)
+    sprite_count = 0
+    in_sprites = False
+    for name, _, _ in order:
+        key = name.rstrip(b"\0")
+        if key == b"S_START":
+            in_sprites = True
+        elif key == b"S_END":
+            in_sprites = False
+        elif in_sprites and key in MASTERS:
+            replacements[key] = build_sprite(key, lumps[key], source, parse_patch_pixels)
+            sprite_count += 1
     outlined = []
     for key, blob in lumps.items():
         new = recolor_ui_lump(key, blob, parse_patch_pixels)
@@ -328,7 +341,8 @@ def make_sim_wad(classic, wad_lumps, parse_patch_pixels, HEADER, ENTRY):
     HEADER.pack_into(result, 0, b"IWAD", len(directory), len(result))
     result.extend(b"".join(directory))
     report.update(e1m1_wall_textures=len(uses), sidedef_references=sum(uses.values()),
-                  outlined_text_lumps=len(outlined), classic_hud="preserved",
+                  outlined_text_lumps=len(outlined), simplified_sprite_frames=sprite_count,
+                  classic_hud="preserved",
                   optional_hud="-hudcontrast", colormap="untouched",
                   maps_and_gameplay="untouched", benchmark="SIMDEMO (E1M1, 96 tics)")
     return bytes(result), report

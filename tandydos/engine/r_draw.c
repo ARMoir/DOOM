@@ -1024,12 +1024,13 @@ const uint8_t* R_LoadColorMap(int16_t lightlevel)
 
 typedef void (*R_DrawColumn_f)(const draw_column_vars_t *dcvars);
 
-static void R_DrawMaskedColumn(R_DrawColumn_f colfunc, draw_column_vars_t *dcvars, const column_t __far* column)
+static void R_DrawMaskedColumn(R_DrawColumn_f colfunc, draw_column_vars_t *dcvars,
+                               const column_t __far* column, int16_t clip_x)
 {
     const fixed_t basetexturemid = dcvars->texturemid;
 
-    const int16_t fclip_x = mfloorclip[dcvars->x];
-    const int16_t cclip_x = mceilingclip[dcvars->x];
+    const int16_t fclip_x = mfloorclip[clip_x];
+    const int16_t cclip_x = mceilingclip[clip_x];
 
     while (column->topdelta != 0xff)
     {
@@ -1094,6 +1095,9 @@ typedef struct vissprite_s
 
   int16_t lump_num;
   int16_t patch_topoffset;
+#if defined VIDEO_MODE_TANDY
+  uint8_t first_pixel, end_pixel; // packed view range for SIM floor sprites
+#endif
 
   // for color translation and shadow draw, maxbright frames as well
   const uint8_t* colormap;
@@ -1134,12 +1138,28 @@ static void R_DrawVisSprite(const vissprite_t *vis)
 
     const patch_t __far* patch = W_GetLumpByNum(vis->lump_num);
 
+#if defined VIDEO_MODE_TANDY
+    if (vis->end_pixel)
+    {
+        for (dcvars.x = vis->first_pixel; dcvars.x < vis->end_pixel; ++dcvars.x)
+        {
+            uint16_t i = (uint16_t)(frac >> FRACBITS);
+            if (i >= patch->width) break;
+            const column_t __far* column = (const column_t __far*)((const byte __far*)patch +
+                                                       (uint16_t)patch->columnofs[i]);
+            R_DrawMaskedColumn(I_DrawTandyItemPixel, &dcvars, column, dcvars.x / (120/VIEWWINDOWWIDTH));
+            frac += vis->xiscale;
+        }
+        Z_ChangeTagToCache(patch);
+        return;
+    }
+#endif
     dcvars.x = vis->x1;
 
     while (dcvars.x < VIEWWINDOWWIDTH)
     {
         const column_t __far* column = (const column_t __far*) ((const byte __far*)patch + (uint16_t)patch->columnofs[frac >> FRACBITS]);
-        R_DrawMaskedColumn(colfunc, &dcvars, column);
+        R_DrawMaskedColumn(colfunc, &dcvars, column, dcvars.x);
 
         frac += vis->xiscale;
 
@@ -1252,7 +1272,7 @@ static void R_RenderMaskedSegRange(const drawseg_t *ds, int16_t x1, int16_t x2)
 			// draw the texture
 			const column_t __far* column = (const column_t __far*) ((const byte __far*)patch + (uint16_t)patch->columnofs[xc]);
 
-			R_DrawMaskedColumn(R_DrawColumnWall, &dcvars, column);
+			R_DrawMaskedColumn(R_DrawColumnWall, &dcvars, column, dcvars.x);
 			maskedtexturecol[dcvars.x] = SHRT_MAX; // dropoff overflow
 		}
 	}
@@ -1436,10 +1456,12 @@ static void R_DrawPSprite (pspdef_t *psp, int16_t lightlevel)
     }
 
     topoffset = ((int32_t)patch->topoffset) << FRACBITS;
-    Z_ChangeTagToCache(patch);
 
     // store information in a vissprite
     vis = &avis;
+#if defined VIDEO_MODE_TANDY
+    vis->end_pixel = 0;
+#endif
     // killough 12/98: fix psprite positioning problem
     vis->texturemid = (BASEYCENTER<<FRACBITS) /* +  FRACUNIT/2 */ -
             (psp->sy-topoffset);
@@ -1466,6 +1488,20 @@ static void R_DrawPSprite (pspdef_t *psp, int16_t lightlevel)
     else
         vis->colormap = R_LoadColorMap(lightlevel);  // local light
 
+#if defined VIDEO_MODE_TANDY
+    if (vis->colormap && (psp->state->sprite == SPR_PISG || psp->state->sprite == SPR_PISF ||
+                          psp->state->sprite == SPR_SHTG || psp->state->sprite == SPR_SHTF))
+    {
+        int16_t left = ((psp->sx - patch->leftoffset) * 3) >> 4;
+        int16_t top = CENTERY - (FixedMul(vis->texturemid, PSPRITEYSCALE) >> FRACBITS);
+        if (I_DrawTandyHand(patch, W_LumpLength(vis->lump_num), left, top, vis->colormap))
+        {
+            Z_ChangeTagToCache(patch);
+            return;
+        }
+    }
+#endif
+    Z_ChangeTagToCache(patch);
     R_DrawVisSprite(vis);
 }
 
@@ -1676,7 +1712,7 @@ static void R_ProjectSprite (mobj_t __far* thing, int16_t lightlevel)
     const fixed_t xscale = PROJECTION / (tz >> FRACBITS);
 
     fixed_t xl = CENTERX * FRACUNIT + FixedMul(tx,xscale);
-    const int16_t x1 = (xl >> FRACBITS);
+    int16_t x1 = (xl >> FRACBITS);
 
     // off the side?
     if (x1 > VIEWWINDOWWIDTH)
@@ -1686,7 +1722,7 @@ static void R_ProjectSprite (mobj_t __far* thing, int16_t lightlevel)
     }
 
     fixed_t xr = CENTERX * FRACUNIT - FRACUNIT + FixedMul(tx + (((int32_t)patch->width) << FRACBITS), xscale);
-    const int16_t x2 = (xr >> FRACBITS);
+    int16_t x2 = (xr >> FRACBITS);
 
     // off the side?
     if (xr < 0)
@@ -1695,13 +1731,36 @@ static void R_ProjectSprite (mobj_t __far* thing, int16_t lightlevel)
         return;
     }
 
-    //Too small.
-    if (xr <= (xl + (FRACUNIT >> 2)))
+    if (xr <= xl + (FRACUNIT >> 2))
     {
         Z_ChangeTagToCache(patch);
         return;
     }
 
+#if defined VIDEO_MODE_TANDY
+    // Keep the fractional projected position for marked pickups. Their depth
+    // and silhouette clipping still use the same world columns as the walls.
+    int16_t first_pixel = 0, end_pixel = 0;
+    uint16_t head = 8 + 4*patch->width;
+    if (tz <= 160L*FRACUNIT && !flip && !(thing->flags & MF_SHADOW) && patch->columnofs[0] == head + 4)
+    {
+        const byte __far* tag = (const byte __far*)patch + head;
+        if (tag[0] == 'T' && tag[1] == 'I' && tag[2] == '0' && tag[3] == '1')
+        {
+            first_pixel = (xl*(120/VIEWWINDOWWIDTH) + FRACUNIT/2 - 1) >> FRACBITS;
+            end_pixel = ((xr+FRACUNIT)*(120/VIEWWINDOWWIDTH) + FRACUNIT/2 - 1) >> FRACBITS;
+            if (first_pixel < 0) first_pixel = 0;
+            if (end_pixel > 120) end_pixel = 120;
+            if (first_pixel >= end_pixel)
+            {
+                Z_ChangeTagToCache(patch);
+                return;
+            }
+            x1 = first_pixel / (120/VIEWWINDOWWIDTH);
+            x2 = (end_pixel-1) / (120/VIEWWINDOWWIDTH);
+        }
+    }
+#endif
 
     // store information in a vissprite
     vissprite_t* vis = R_NewVisSprite ();
@@ -1741,6 +1800,17 @@ static void R_ProjectSprite (mobj_t __far* thing, int16_t lightlevel)
 
     Z_ChangeTagToCache(patch);
 
+#if defined VIDEO_MODE_TANDY
+    vis->first_pixel = first_pixel;
+    vis->end_pixel = end_pixel;
+    if (end_pixel)
+    {
+        fixed_t center = ((int32_t)first_pixel * FRACUNIT + FRACUNIT/2) / (120/VIEWWINDOWWIDTH);
+        vis->startfrac = FixedMul(center - xl, iscale);
+        vis->xiscale = iscale / (120/VIEWWINDOWWIDTH);
+    }
+    else
+#endif
     if (vis->x1 > x1)
         vis->startfrac += vis->xiscale*(vis->x1-x1);
 
@@ -1943,24 +2013,12 @@ static const byte __far* R_ComposeColumn(const int16_t texture, const texture_t 
  * real height / tier clipping. 0=texture; 1=flat; 2=flat only at
  * distance. Important textured cues are always preserved.
  */
-static uint8_t R_TandyShadedWallColor(uint8_t c)
+static uint8_t R_TandyShadedWallColor(uint8_t c, boolean shadow)
 {
-    /* Keep 16-color industrial identities with bold differences.
-     * Flat and near modes apply a single coarse brightness tier
-     * per visible segment, rather than per-pixel colormap sampling.
-     */
-    if (rw_lightlevel < 80 || rw_scale < (FRACUNIT / 8))
-    {
-        // Keep a dark green wall distinct from adjoining black voids.
-        if (c != 2) c = 8;
-    }
-    else if (rw_lightlevel >= 192 && rw_scale >= FRACUNIT)
-    {
-        if (c == 7) c = 15;
-        else if (c == 2) c = 10;
-        // Bright brown RGBI is yellow. Keep yellow for authored signs and trim.
-    }
-    return (uint8_t)((c << 4) | c);
+    if (!c) return 0;
+    if (c == 2) return rw_lightlevel < 80 ? (shadow ? 0x88 : 0x22) : (shadow ? 0x22 : 0xaa);
+    if (c == 7) return rw_lightlevel >= 192 ? (shadow ? 0x77 : 0xff) : (shadow ? 0x88 : 0x77);
+    return shadow ? 0x88 : 0x66;  // reserve yellow for signs and trim
 }
 #endif
 
@@ -2003,7 +2061,7 @@ static void R_DrawWallTier(const texture_t __far* tex, int16_t texture, int16_t 
                            draw_column_vars_t* dc, uint8_t material)
 {
     if (material)
-        R_DrawTandySolidWall(R_TandyShadedWallColor(material), dc);
+        R_DrawTandySolidWall(material, dc);
     else
         R_DrawSegTextureColumn(tex, texture, column, dc);
 }
@@ -2029,13 +2087,24 @@ static void R_RenderSegLoop(int16_t rw_x, boolean segtextured, boolean markfloor
     // Texture IDs are constant across this segment. Only the projected
     // scale (and thus the distance decision) can change between columns.
     const int16_t wall_mode = fixedcolormap ? 0 : I_TandyWallMode();
-    const uint8_t mid_material = wall_mode && midtexture ? R_TandyMaterialCode(midtexture) : 0;
-    const uint8_t top_material = wall_mode && toptexture ? R_TandyMaterialCode(toptexture) : 0;
-    const uint8_t bottom_material = wall_mode && bottomtexture ? R_TandyMaterialCode(bottomtexture) : 0;
+    uint8_t mid_material = wall_mode && midtexture ? R_TandyMaterialCode(midtexture) : 0;
+    uint8_t top_material = wall_mode && toptexture ? R_TandyMaterialCode(toptexture) : 0;
+    uint8_t bottom_material = wall_mode && bottomtexture ? R_TandyMaterialCode(bottomtexture) : 0;
+    if (mid_material || top_material || bottom_material)
+    {
+        // The original linedef keeps BSP splits and camera motion from making a seam.
+        uint16_t ax = linedef->dx < 0 ? 0u - (uint16_t)linedef->dx : (uint16_t)linedef->dx;
+        uint16_t ay = linedef->dy < 0 ? 0u - (uint16_t)linedef->dy : (uint16_t)linedef->dy;
+        boolean shadow = ax > ay || (ax == ay && (linedef->dx ^ linedef->dy) < 0);
+        mid_material = R_TandyShadedWallColor(mid_material, shadow);
+        top_material = R_TandyShadedWallColor(top_material, shadow);
+        bottom_material = R_TandyShadedWallColor(bottom_material, shadow);
+    }
     const boolean all_solid = !maskedtexture && (!midtexture || mid_material) &&
                              (!toptexture || top_material) && (!bottomtexture || bottom_material);
+    if (segtextured && !(wall_mode == 1 && all_solid))
 #endif
-    dcvars.colormap = R_LoadColorMap(rw_lightlevel);
+        dcvars.colormap = R_LoadColorMap(rw_lightlevel);
 
     for ( ; rw_x < rw_stopx ; rw_x++)
     {

@@ -112,6 +112,12 @@ The source-based, line-item **[Game Boy 3D technique tracker](docs/GAMEBOY_3D_TE
 
 **Next priority:** measure and improve Tandy framebuffer writes/copies *before* more artwork simplification; then repeated-column/solid-span experiments, projection lookup tables, true texture LOD, and only then live mode switching. Isolate one optimization per comparison. The Build #40 fixed-cycle 96-tic emulator FPS was 58.947 SIM vs 58.947 flat at 30 columns and 55.081 SIM vs 56.000 flat at 60 columns; **not real V20 speed**. See the full tracker for physical acceptance criteria and all Game Boy techniques.
 
+## Hangar weapons, pickups and corners
+
+On the EX, plain `DOOM` selects SIM. For changes to SIM sprites, preserve each patch's dimensions and offsets, sector lighting, powerups, occlusion and the bottom of the view at row 128. Test the visible portion of a ready weapon with the HUD on screen. At pickup distance the medkit must show a cross with a horizontal bar, the vial must retain its blue body, and a floor stain must read separately from ammo.
+
+Only marked pickup and debris frames within 160 map units of view depth use the 120-pixel horizontal sampler. Distant things and other actors use the ordinary sprite path. The pistol and shotgun use precomputed masked rows. Compare the same 96-tic Hangar and E1M7 routes when changing either path. Keep ordinary wall shading stable across BSP splits and retain the texture selector's landmark exceptions. The packaged-WAD and DOS framebuffer tests exercise these constraints. [Matched captures and timings](docs/TANDY_DOOM_BIBLE.md#hangar-readability-on-the-tandy)
+
 ## Project landmarks
 - [Tandy DOOM Bible](docs/TANDY_DOOM_BIBLE.md): **authoritative** art direction, constraints, testing and acceptance.
 - [Game Boy 3D technique tracker](docs/GAMEBOY_3D_TECHNIQUE_TRACKER.md): complete implemented/partial/outstanding/platform-specific inventory, priority queue and benchmark evidence.

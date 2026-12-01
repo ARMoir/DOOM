@@ -80,6 +80,65 @@ static uint8_t tandy_fastwalls;
 static uint8_t tandy_wallmode;
 
 int16_t I_TandyWallMode(void) { return tandy_wallmode; }
+
+/* A TH01 directory precedes the normal posts in SIM view weapons. Translate
+ * each repeated row once through the active lighting table. Edge masks keep
+ * the backdrop visible beside the hand and through its transparent gaps. */
+boolean I_DrawTandyHand(const patch_t __far* patch, uint16_t size, int16_t left,
+                        int16_t top, const uint8_t* light)
+{
+    const uint8_t __far* p;
+    uint16_t head, remaining;
+    uint8_t lit[PACKED_STRIDE];
+    if (patch->width <= 0 || patch->width > 320 || left < 0 ||
+        left + (patch->width * 3 + 15) / 16 > PACKED_STRIDE)
+        return false;
+    head = 8 + 4 * patch->width;
+    if (size < head + 6 || patch->columnofs[0] <= head) return false;
+    p = (const uint8_t __far*)patch + head;
+    if (p[0] != 'T' || p[1] != 'H' || p[2] != '0' || p[3] != '1') return false;
+    remaining = p[4] | ((uint16_t)p[5] << 8);
+    if (remaining > size - head - 6 || patch->columnofs[0] != head + 6 + remaining)
+        return false;
+    p += 6;
+    while (remaining)
+    {
+        int16_t x, y, stop, w, i, first, count;
+        uint8_t lm, rm;
+        uint8_t __far* dst;
+        if (remaining < 6) return false;
+        x = left + p[0]; y = top + p[1]; stop = y + p[2]; w = p[3];
+        lm = p[4]; rm = p[5]; p += 6; remaining -= 6;
+        if (!w || x + w > PACKED_STRIDE || w*2 > remaining) return false;
+        if (stop > VIEWWINDOWHEIGHT) stop = VIEWWINDOWHEIGHT;
+        if (y < 0) y = 0;
+        if (y < stop)
+        {
+            for (i = 0; i < w; ++i)
+                lit[i] = (light[p[i*2]] & 0xf0) | (light[p[i*2+1]] & 0x0f);
+            dst = _s_screen + y * PACKED_STRIDE + x;
+            if (w == 1)
+            {
+                uint8_t mask = lm & rm, ink = lit[0] & mask;
+                do { *dst = (*dst & ~mask) | ink; dst += PACKED_STRIDE; } while (++y < stop);
+            }
+            else
+            {
+                first = lm != 0xff;
+                count = w - first - (rm != 0xff);
+                do {
+                    if (first) dst[0] = (dst[0] & ~lm) | (lit[0] & lm);
+                    if (count) _fmemcpy(dst + first, lit + first, count);
+                    if (rm != 0xff) dst[w-1] = (dst[w-1] & ~rm) | (lit[w-1] & rm);
+                    dst += PACKED_STRIDE;
+                } while (++y < stop);
+            }
+        }
+        p += 2*w;
+        remaining -= 2*w;
+    }
+    return true;
+}
 extern int myargc;
 extern char **myargv;
 /* M_CheckParm is declared by doomdef.h via globdata.h. */
@@ -624,6 +683,26 @@ static void R_DrawColumn2(uint16_t fracstep, uint16_t frac, int16_t count)
 void R_DrawColumn2(uint16_t fracstep, uint16_t frac, int16_t count);
 #endif
 
+
+#if defined VIDEO_MODE_TANDY
+void I_DrawTandyItemPixel(const draw_column_vars_t *dc)
+{
+    const uint8_t __far* src = dc->source;
+    uint16_t step = dc->fracstep;
+    int32_t start = (dc->texturemid >> COLEXTRABITS) + (int32_t)(dc->yl - CENTERY)*step;
+    uint16_t frac = start < 0 ? 0 : (uint16_t)start;
+    uint16_t last = src[-2] - 1;  // length of this opaque DOOM post
+    uint8_t mask = (dc->x & 1) ? 0x0f : 0xf0;
+    uint8_t __far* out = _s_screen + dc->yl*PACKED_STRIDE + (dc->x >> 1);
+    int16_t count = dc->yh - dc->yl + 1;
+    do {
+        uint16_t i = frac >> COLBITS;
+        *out = (*out & ~mask) | (dc->colormap[src[i < last ? i : last]] & mask);
+        frac += step;
+        out += PACKED_STRIDE;
+    } while (--count);
+}
+#endif
 
 void R_DrawColumnSprite(const draw_column_vars_t *dcvars)
 {

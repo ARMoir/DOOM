@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from prepare import parse_patch_pixels, wad_lumps
 from sim_episode import INTERMISSION_WORDS, MENU_TEXT_NAMES
 from tandy_art import e1m1_wall_texture_uses
+from sim_sprites import HAND_FRAMES, MASTERS
 
 
 def textures(lumps):
@@ -20,6 +21,36 @@ def textures(lumps):
         yield name.rstrip(b"\0").decode(), width, height, parts
 
 
+def verify_hand(blob):
+    width, height, pixels = parse_patch_pixels(blob)
+    head = 8 + 4*width
+    marker, size = struct.unpack_from("<4sH", blob, head)
+    assert marker == b"TH01"
+    pos, end = head+6, head+6+size
+    assert end == struct.unpack_from("<I", blob, 8)[0]
+    painted = {}
+    while pos < end:
+        x, y, repeat, n, lm, rm = blob[pos:pos+6]
+        assert repeat and n and lm in (15,255) and rm in (240,255)
+        pos += 6
+        for i, color in enumerate(blob[pos:pos+2*n]):
+            if (i == 0 and lm == 15) or (i == 2*n-1 and rm == 240):
+                continue
+            for j in range(y,y+repeat):
+                point = (2*x+i,j)
+                assert point not in painted
+                painted[point] = color
+        pos += 2*n
+    assert pos == end
+    expected = {}
+    for y in range((height*4+4)//5):
+        for x in range((width*3+7)//8):
+            src = (min(width-1,(x*8+4)//3), min(height-1,(y*10+5)//8))
+            if src in pixels:
+                expected[x,y] = pixels[src][1]
+    assert painted and painted == expected
+
+
 def verify(directory):
     classic = (directory / "DOOMT16.WAD").read_bytes()
     sim = (directory / "DOOMTS.WAD").read_bytes()
@@ -29,9 +60,23 @@ def verify(directory):
     assert len(targeted) == 32
     targeted.update(("SW2STRTN", "SKY1"))
     assert changed[b"PNAMES"][4:len(original[b"PNAMES"])] == original[b"PNAMES"][4:]
+    in_sprites = False
+    sprites = set()
     for (name, a, size), (same, b, other_size) in zip(old_order, new_order, strict=False):
         assert name == same
         key = name.rstrip(b"\0")
+        if key == b"S_START": in_sprites = True
+        if key == b"S_END": in_sprites = False
+        if in_sprites and key in MASTERS:
+            old, new = classic[a:a+size], sim[b:b+other_size]
+            assert old[:8] == new[:8] and old != new and parse_patch_pixels(new)[2], key
+            if key in HAND_FRAMES:
+                verify_hand(new)
+            else:
+                head = 8 + 4*struct.unpack_from("<H",new)[0]
+                assert new[head:head+4] == b"TI01" and struct.unpack_from("<I",new,8)[0] == head+4
+            sprites.add(key)
+            continue
         if key in (b"TEXTURE1",b"PNAMES",*MENU_TEXT_NAMES,*INTERMISSION_WORDS) or key.startswith(b"WILV0"):
             continue
         assert classic[a:a+size] == sim[b:b+other_size], key
@@ -71,7 +116,9 @@ def verify(directory):
                 if pixel is not None:
                     assert blob[start+y] == pixel[1], (name,x,y)
     assert seen == targeted
-    print("Verified 32 Hangar wall IDs, activated switch, sky, all opacity masks and 128-row reads.")
+    assert sprites == set(MASTERS)
+    print(f"Verified 32 Hangar wall IDs, activated switch, sky, all wall masks and 128-row reads. "
+          f"{len(sprites)} sprite frames retain their dimensions and anchors; hand spans match their source.")
 
 
 if __name__ == "__main__":
