@@ -256,3 +256,17 @@ Both Tandy overlays recognize these frames in `DOOMTS.WAD`. Fuzz uses ordinary m
 | E1M7, first 96 tics of DEMO3 | 15.924 FPS | 15.342 FPS | 20.151 FPS | 19.331 FPS |
 
 Full-run figures include level entry. The post-entry window contains 95 gameplay frames. The physical EX's supplied Classic logs report 1.610 FPS after entry at fast detail and 0.920 at full detail on DEMO3. To measure this SIM build on the hardware, run `BENCH FPS` and compare the `Play` lines in `DRAWNEW.LOG` and `DRAWREF.LOG`. Both passes stop after 96 tics.
+
+## Reading enemies in Hangar
+
+Build 43's enemy sprites used alternating RGBI colors for skin, uniforms and shadows. On the EX these became upright stripes across a moving enemy. SIM now assigns the original shareware poses solid materials. The rifleman's green hair and gray rifle, the shotgunner's dark armor, and the imp's bright shoulder spikes and eyes help distinguish them as they turn. The 151 patch replacements retain each original opaque pixel, rotation, anchor and animation. [Compare all three enemies at the same demo tics](images/tandy-hangar-enemies.png).
+
+Within 96 map units of view depth the fast renderer samples these actors at 60 columns across the screen, or one packed byte per sample. Farther actors use the ordinary 30-column sampler. Lighting comes from the current sector, powerup or full-bright row. Only the 16 enemy inks are collapsed to solid RGBI when that row changes. Compared with Build 43, the SIM WAD grows by 39,721 disk bytes and the fast DOS binary reported 496 fewer bytes available to the game zone in the Windows DOSBox-X run.
+
+| DOSBox-X, 3,000 fixed cycles, 8086, Tandy PSG | Build 43 after entry | Build 44 after entry |
+| --- | ---: | ---: |
+| Hangar, standard route | 17.227 FPS | 17.227 FPS |
+| E1M7, first 96 tics of DEMO3 | 19.331 FPS | 19.331 FPS |
+| Hangar, staged three-enemy fight | 12.988 FPS | 12.739 FPS |
+
+Each post-entry result covers 95 frames. The full 96-tic combat run took 304 and 309 timer tics respectively. The fight fixture places all three monsters at the entrance and holds the player's position with the pistol firing from tic 35. The table uses paired Windows emulator runs. A separate Linux DOSBox-X run reproduced both standard post-entry results and measured the fight at 12.887 and 12.690 FPS. On the EX, run `DOOM`, watch a soldier turn and raise his weapon against a dark wall, then compare the fixed Hangar route with `BENCH FPS`. The EX frame rate for this build is still unmeasured.

@@ -81,6 +81,23 @@ static uint8_t tandy_wallmode;
 
 int16_t I_TandyWallMode(void) { return tandy_wallmode; }
 
+/* The 16 TE01 source codes are 00, 11, ... FF. Even those can light as
+ * mixed EGA pairs. Collapse only the selected lighting row for these sprites. */
+static const uint8_t* enemy_last_light;
+static uint8_t enemy_light[256];
+
+const uint8_t* I_TandyEnemyLight(const uint8_t* light)
+{
+    if (enemy_last_light != light)
+    {
+        uint16_t code;
+        for (code = 0; code < 256; code += 17)
+            enemy_light[code] = tandy_flat_solid[light[code]];
+        enemy_last_light = light;
+    }
+    return enemy_light;
+}
+
 /* A TH01 directory precedes the normal posts in SIM view weapons. Translate
  * each repeated row once through the active lighting table. Edge masks keep
  * the backdrop visible beside the hand and through its transparent gaps. */
@@ -155,6 +172,9 @@ void I_ReloadPalette(void)
 	}
 
 	W_ReadLumpByNum(W_GetNumForName(lumpName), (void __far*)fullcolormap);
+#if defined VIDEO_MODE_TANDY
+    enemy_last_light = NULL;  /* gamma replaces the contents at the same address */
+#endif
 }
 
 
@@ -685,6 +705,30 @@ void R_DrawColumn2(uint16_t fracstep, uint16_t frac, int16_t count);
 
 
 #if defined VIDEO_MODE_TANDY
+/* A close enemy sample fills one byte. The fast renderer samples once per
+ * two rows. Clip the last row of an odd-height opaque post independently. */
+void I_DrawTandyEnemyByte(const draw_column_vars_t *dc)
+{
+    const uint8_t __far* src = dc->source;
+    const uint8_t* light = dc->colormap;
+    const uint16_t last = src[-2] - 1;
+    const uint16_t step = dc->fracstep;
+    const int32_t start = (dc->texturemid >> COLEXTRABITS) + (int32_t)(dc->yl - CENTERY)*step;
+    uint16_t frac = start < 0 ? 0 : (uint16_t)start;
+    uint8_t __far* out = _s_screen + dc->yl*PACKED_STRIDE + dc->x;
+    int16_t rows = dc->yh - dc->yl + 1;
+    while (rows > 0)
+    {
+        uint16_t i = frac >> COLBITS;
+        uint8_t color = light[src[i < last ? i : last]];
+        *out = color;
+        if (rows > 1) out[PACKED_STRIDE] = color;
+        out += 2*PACKED_STRIDE;
+        frac += 2*step;
+        rows -= 2;
+    }
+}
+
 void I_DrawTandyItemPixel(const draw_column_vars_t *dc)
 {
     const uint8_t __far* src = dc->source;

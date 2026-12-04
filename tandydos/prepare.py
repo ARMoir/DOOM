@@ -525,12 +525,13 @@ def prepare(output, binaries, archives, modes):
                     wad, wad_lumps, parse_patch_pixels, HEADER, ENTRY)
                 (stage / "DOOMTM.WAD").write_bytes(minimal_wad)
                 sim_wad, sim_report = make_sim_wad(
-                    wad, wad_lumps, parse_patch_pixels, HEADER, ENTRY)
+                    wad, wad_lumps, parse_patch_pixels, HEADER, ENTRY, vga=load_wad("vga"))
                 (stage / "DOOMTS.WAD").write_bytes(sim_wad)
                 (stage / "SIM.TXT").write_text(
                     "TANDY E1M1 - SIM MODE\n"
                     "DOOM (auto Tandy: fast SIM, shaded walls, detailed landmarks)\n"
                     "SIM: packed-pixel pistol and shotgun, distinct gear and floor debris.\n"
+                    "Zombiemen, shotgun guys and imps use solid RGBI enemy art.\n"
                     "Plain wall faces use direction for contrast at corners.\n"
                     "BENCH FPS (default/reference drawing on the same Hangar route)\n"
                     "DOOM -tand -tex sim\n"

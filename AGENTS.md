@@ -35,6 +35,13 @@ Before *any* new graphical, keyboard or performance change, read the register an
 
 ## Bug-fix register — do not repeat these mistakes
 
+### 2026-12-03 — Vertical stripes on nearby enemies under fast SIM
+
+- The owner's EX photo showed a close humanoid breaking into bright vertical stripes. In Build 43, 909 of 986 opaque texels in the front-facing zombieman used two colors at full light. The 30-column sprite drawer repeated each pair. The original sector tables could also split solid source colors in darker rooms.
+- `sim_enemies.py` converts 49 zombieman, 49 shotgun guy and 53 imp patches from the pinned shareware VGA source when preparing SIM. It preserves original masked posts and repacks shared EGA columns independently. `r_draw.c` and `i_vcga.c` use solid lighting for these marked sprites. The fast overlay samples one packed byte per column for enemies within 96 units and reuses world-column depth clips, including on mirrored rotations. Farther enemies use the usual sample rate. All map and gameplay lumps remain byte-identical.
+- The packaged-WAD audit checks all 151 masks and anchors. The DOS harness checks each approaching enemy against an empty view, both VRAM banks, six gamma settings, 34 light rows, and 95 combat frames against reference drawing. The standard Hangar emulator route tied Build 43. The staged fight took five extra timer tics across 95 post-entry frames. [Measurements and matched captures](docs/TANDY_DOOM_BIBLE.md#reading-enemies-in-hangar)
+- Physical follow-up is open. Launch plain `DOOM` on the EX and check a rotating rifleman, the shotgunner's raised weapon and an approaching imp against a wall. `-tex classic` selects Classic art. For an exact old-SIM A/B, boot [the Build 43 revision](https://github.com/ARMoir/DOOM/commit/ddc9fd7e58df6b2d78a2d7f6825369ee25962482) or the owner's previous DOS directory.
+
 ### 2026-11-29 — Fast SIM as the Tandy default, with Hangar landmarks protected
 
 - The EX owner requested a no-switch build and a 15 FPS target. Build 41 still selected Classic on automatic Tandy detection. Its flat classifier also passed a far WAD name to near `memcmp` in the 16-bit medium memory model. Its catch-all gray class included doors, hazard edges and the PLANET1 computer. These were source defects. The previous physical reports concerned stair and gray-wall legibility.

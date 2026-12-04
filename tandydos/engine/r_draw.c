@@ -1096,7 +1096,8 @@ typedef struct vissprite_s
   int16_t lump_num;
   int16_t patch_topoffset;
 #if defined VIDEO_MODE_TANDY
-  uint8_t first_pixel, end_pixel; // packed view range for SIM floor sprites
+  uint8_t first_pixel, end_pixel; // near-detail samples, end exclusive
+  uint8_t tandy_enemy;
 #endif
 
   // for color translation and shadow draw, maxbright frames as well
@@ -1139,15 +1140,19 @@ static void R_DrawVisSprite(const vissprite_t *vis)
     const patch_t __far* patch = W_GetLumpByNum(vis->lump_num);
 
 #if defined VIDEO_MODE_TANDY
+    if (vis->tandy_enemy && dcvars.colormap)
+        dcvars.colormap = I_TandyEnemyLight(dcvars.colormap);
     if (vis->end_pixel)
     {
+        const uint8_t shift = vis->tandy_enemy ? 1 : (VIEWWINDOWWIDTH == 30 ? 2 : 1);
+        colfunc = vis->tandy_enemy ? I_DrawTandyEnemyByte : I_DrawTandyItemPixel;
         for (dcvars.x = vis->first_pixel; dcvars.x < vis->end_pixel; ++dcvars.x)
         {
             uint16_t i = (uint16_t)(frac >> FRACBITS);
             if (i >= patch->width) break;
             const column_t __far* column = (const column_t __far*)((const byte __far*)patch +
                                                        (uint16_t)patch->columnofs[i]);
-            R_DrawMaskedColumn(I_DrawTandyItemPixel, &dcvars, column, dcvars.x / (120/VIEWWINDOWWIDTH));
+            R_DrawMaskedColumn(colfunc, &dcvars, column, dcvars.x >> shift);
             frac += vis->xiscale;
         }
         Z_ChangeTagToCache(patch);
@@ -1461,6 +1466,7 @@ static void R_DrawPSprite (pspdef_t *psp, int16_t lightlevel)
     vis = &avis;
 #if defined VIDEO_MODE_TANDY
     vis->end_pixel = 0;
+    vis->tandy_enemy = 0;
 #endif
     // killough 12/98: fix psprite positioning problem
     vis->texturemid = (BASEYCENTER<<FRACBITS) /* +  FRACUNIT/2 */ -
@@ -1738,27 +1744,41 @@ static void R_ProjectSprite (mobj_t __far* thing, int16_t lightlevel)
     }
 
 #if defined VIDEO_MODE_TANDY
-    // Keep the fractional projected position for marked pickups. Their depth
-    // and silhouette clipping still use the same world columns as the walls.
+    // Nearby pickups and enemies sample within world columns. The drawseg
+    // depth and silhouette clips stay in the same coordinates as the walls.
     int16_t first_pixel = 0, end_pixel = 0;
+    uint8_t tandy_enemy = 0, detail_shift = 0;
     uint16_t head = 8 + 4*patch->width;
-    if (tz <= 160L*FRACUNIT && !flip && !(thing->flags & MF_SHADOW) && patch->columnofs[0] == head + 4)
+    if (patch->columnofs[0] == head + 4 && !(thing->flags & MF_SHADOW))
     {
         const byte __far* tag = (const byte __far*)patch + head;
-        if (tag[0] == 'T' && tag[1] == 'I' && tag[2] == '0' && tag[3] == '1')
+        if (tag[0] == 'T' && tag[2] == '0' && tag[3] == '1')
         {
-            first_pixel = (xl*(120/VIEWWINDOWWIDTH) + FRACUNIT/2 - 1) >> FRACBITS;
-            end_pixel = ((xr+FRACUNIT)*(120/VIEWWINDOWWIDTH) + FRACUNIT/2 - 1) >> FRACBITS;
-            if (first_pixel < 0) first_pixel = 0;
-            if (end_pixel > 120) end_pixel = 120;
-            if (first_pixel >= end_pixel)
-            {
-                Z_ChangeTagToCache(patch);
-                return;
-            }
-            x1 = first_pixel / (120/VIEWWINDOWWIDTH);
-            x2 = (end_pixel-1) / (120/VIEWWINDOWWIDTH);
+            tandy_enemy = tag[1] == 'E';
+            if (tag[1] == 'I' && !flip && tz <= 160L*FRACUNIT)
+                detail_shift = VIEWWINDOWWIDTH == 30 ? 2 : 1;
+#if VIEWWINDOWWIDTH == 30
+            if (tandy_enemy && tz <= 96L*FRACUNIT)
+                detail_shift = 1;
+#endif
         }
+    }
+    if (detail_shift)
+    {
+        int16_t samples = 1 << detail_shift;
+        fixed_t left = (fixed_t)((uint32_t)xl << detail_shift);
+        fixed_t right = (fixed_t)((uint32_t)(xr+FRACUNIT) << detail_shift);
+        first_pixel = (left + FRACUNIT/2 - 1) >> FRACBITS;
+        end_pixel = (right + FRACUNIT/2 - 1) >> FRACBITS;
+        if (first_pixel < 0) first_pixel = 0;
+        if (end_pixel > VIEWWINDOWWIDTH*samples) end_pixel = VIEWWINDOWWIDTH*samples;
+        if (first_pixel >= end_pixel)
+        {
+            Z_ChangeTagToCache(patch);
+            return;
+        }
+        x1 = first_pixel >> detail_shift;
+        x2 = (end_pixel-1) >> detail_shift;
     }
 #endif
 
@@ -1803,11 +1823,14 @@ static void R_ProjectSprite (mobj_t __far* thing, int16_t lightlevel)
 #if defined VIDEO_MODE_TANDY
     vis->first_pixel = first_pixel;
     vis->end_pixel = end_pixel;
+    vis->tandy_enemy = tandy_enemy;
     if (end_pixel)
     {
-        fixed_t center = ((int32_t)first_pixel * FRACUNIT + FRACUNIT/2) / (120/VIEWWINDOWWIDTH);
-        vis->startfrac = FixedMul(center - xl, iscale);
-        vis->xiscale = iscale / (120/VIEWWINDOWWIDTH);
+        fixed_t center = ((int32_t)first_pixel * FRACUNIT + FRACUNIT/2) >> detail_shift;
+        fixed_t offset = FixedMul(center - xl, iscale);
+        fixed_t step = iscale >> detail_shift;
+        vis->startfrac += flip ? -offset : offset;
+        vis->xiscale = flip ? -step : step;
     }
     else
 #endif

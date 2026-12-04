@@ -1,5 +1,6 @@
 """Check the finished SIM IWAD against the Classic shareware data."""
 from pathlib import Path
+from collections import Counter
 import struct
 import sys
 
@@ -8,6 +9,7 @@ from prepare import parse_patch_pixels, wad_lumps
 from sim_episode import INTERMISSION_WORDS, MENU_TEXT_NAMES
 from tandy_art import e1m1_wall_texture_uses
 from sim_sprites import HAND_FRAMES, MASTERS
+from sim_enemies import ENEMY_FAMILIES, ENEMY_TAG
 
 
 def textures(lumps):
@@ -62,6 +64,7 @@ def verify(directory):
     assert changed[b"PNAMES"][4:len(original[b"PNAMES"])] == original[b"PNAMES"][4:]
     in_sprites = False
     sprites = set()
+    enemies = Counter()
     for (name, a, size), (same, b, other_size) in zip(old_order, new_order, strict=False):
         assert name == same
         key = name.rstrip(b"\0")
@@ -76,6 +79,16 @@ def verify(directory):
                 head = 8 + 4*struct.unpack_from("<H",new)[0]
                 assert new[head:head+4] == b"TI01" and struct.unpack_from("<I",new,8)[0] == head+4
             sprites.add(key)
+            continue
+        if in_sprites and key[:4] in ENEMY_FAMILIES:
+            old, new = classic[a:a+size], sim[b:b+other_size]
+            assert old[:8] == new[:8], key
+            width, height, pixels = parse_patch_pixels(new)
+            assert width > 0 and height > 0 and pixels.keys() == parse_patch_pixels(old)[2].keys(), key
+            head = 8 + 4*width
+            assert new[head:head+4] == ENEMY_TAG and struct.unpack_from("<I", new, 8)[0] == head+4, key
+            assert all(color >> 4 == color & 15 for _, color in pixels.values()), key
+            enemies[key[:4]] += 1
             continue
         if key in (b"TEXTURE1",b"PNAMES",*MENU_TEXT_NAMES,*INTERMISSION_WORDS) or key.startswith(b"WILV0"):
             continue
@@ -117,8 +130,10 @@ def verify(directory):
                     assert blob[start+y] == pixel[1], (name,x,y)
     assert seen == targeted
     assert sprites == set(MASTERS)
+    assert enemies == {b"POSS": 49, b"SPOS": 49, b"TROO": 53}, enemies
     print(f"Verified 32 Hangar wall IDs, activated switch, sky, all wall masks and 128-row reads. "
-          f"{len(sprites)} sprite frames retain their dimensions and anchors; hand spans match their source.")
+          f"{len(sprites)} weapon and item frames retain their anchors. "
+          f"All {sum(enemies.values())} enemy patches keep their dimensions, origins and opaque masks.")
 
 
 if __name__ == "__main__":

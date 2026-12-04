@@ -9,6 +9,7 @@ from tandy_art import e1m1_wall_texture_uses, source_codes
 from minimal_art import minimal_pixel
 from sim_walls import bake_walls
 from sim_sprites import MASTERS, build_sprite
+from sim_enemies import ENEMY_FAMILIES, build_enemy
 
 # Tiny 5x7 bitmap font; original designs, not borrowed game graphics.
 FONT = {
@@ -282,7 +283,7 @@ def hangar_demo():
                              for ticks, forward, turn in moves) + b"\x80"
 
 
-def make_sim_wad(classic, wad_lumps, parse_patch_pixels, HEADER, ENTRY):
+def make_sim_wad(classic, wad_lumps, parse_patch_pixels, HEADER, ENTRY, vga=None):
     order, lumps = wad_lumps(classic)
     uses = e1m1_wall_texture_uses(classic, order, lumps)
     source = source_codes(lumps[b"COLORMAP"])
@@ -290,6 +291,8 @@ def make_sim_wad(classic, wad_lumps, parse_patch_pixels, HEADER, ENTRY):
         lumps, uses, parse_patch_pixels, source,
         sim_material, sim_pixel)
     sprite_count = 0
+    enemy_count = 0
+    vga_lumps = wad_lumps(vga)[1] if vga is not None else {}
     in_sprites = False
     for name, _, _ in order:
         key = name.rstrip(b"\0")
@@ -300,6 +303,9 @@ def make_sim_wad(classic, wad_lumps, parse_patch_pixels, HEADER, ENTRY):
         elif in_sprites and key in MASTERS:
             replacements[key] = build_sprite(key, lumps[key], source, parse_patch_pixels)
             sprite_count += 1
+        elif in_sprites and key[:4] in ENEMY_FAMILIES:
+            replacements[key] = build_enemy(key, lumps[key], vga_lumps.get(key), parse_patch_pixels)
+            enemy_count += 1
     outlined = []
     for key, blob in lumps.items():
         new = recolor_ui_lump(key, blob, parse_patch_pixels)
@@ -342,7 +348,7 @@ def make_sim_wad(classic, wad_lumps, parse_patch_pixels, HEADER, ENTRY):
     result.extend(b"".join(directory))
     report.update(e1m1_wall_textures=len(uses), sidedef_references=sum(uses.values()),
                   outlined_text_lumps=len(outlined), simplified_sprite_frames=sprite_count,
-                  classic_hud="preserved",
+                  enemy_sprite_frames=enemy_count, classic_hud="preserved",
                   optional_hud="-hudcontrast", colormap="untouched",
                   maps_and_gameplay="untouched", benchmark="SIMDEMO (E1M1, 96 tics)")
     return bytes(result), report

@@ -39,6 +39,8 @@ void I_FinishUpdate(void);
 boolean I_DrawTandyHand(const patch_t __far* patch, uint16_t size, int16_t left,
                         int16_t top, const uint8_t* light);
 void I_DrawTandyItemPixel(const draw_column_vars_t *dc);
+void I_DrawTandyEnemyByte(const draw_column_vars_t *dc);
+const uint8_t* I_TandyEnemyLight(const uint8_t* light);
 #endif
 
 #if defined VIDEO_MODE_TANDY && VIEWWINDOWWIDTH == 30 && defined __WATCOMC__ && defined _M_I86

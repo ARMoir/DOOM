@@ -89,3 +89,5 @@ Future agents MUST consult this file and `AGENTS.md` before touching the rendere
 ## Follow-up on preserving detail at corners and pickups
 
 The default Tandy SIM renderer shades ordinary faces by the map line's orientation. The new hand and pickup paths use the 120-pixel packed view where the player needs detail. The timedemo still runs the original DOOM BSP, movement and combat. This change is sprite sampling at two detail levels. The proposed wall texture mipmaps and projection lookup experiments remain open. [Matched captures, emulator timings and EX benchmark commands](TANDY_DOOM_BIBLE.md#hangar-readability-on-the-tandy)
+
+The fast renderer now takes two horizontal samples per world column for the three Hangar enemy families within 96 map units. In the 3,000-cycle DOSBox-X comparison, the standard Hangar and E1M7 routes tied Build 43. A staged three-enemy fight went from 12.988 to 12.739 FPS after entry. [Native captures, sampling range and test conditions](TANDY_DOOM_BIBLE.md#reading-enemies-in-hangar)

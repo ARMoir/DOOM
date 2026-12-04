@@ -9,6 +9,8 @@ SIM draws the pistol, shotgun and nearby pickups at the full horizontal resoluti
 
 [Compare matching DOS captures of the Hangar corner, pickups and shotgun](docs/images/tandy-hangar-readability.png). The two pickup scenes stage existing actors in test copies of E1M1.
 
+Hangar's zombieman, shotgun guy and imp now use solid RGBI colors through their walk, attack, pain and death animations. At close range the fast renderer takes two enemy samples per world column, bringing out the rifle, dark armor and imp spikes. Tandy detection selects this artwork automatically. [Compare the three enemies in matching DOS frames](docs/images/tandy-hangar-enemies.png).
+
 Download the newest **DOOM-DOS.zip** from [GitHub Releases](https://github.com/ARMoir/DOOM/releases/latest), unzip it to a single directory on the CompactFlash card, and run **`DOOM`**. The release contains one launchable `DOOM.EXE` and four internal `.OVL` renderer programs; DOS loads just the one it needs so the launcher does not remain in conventional memory. Each push to `master` compiles the selector and all four renderers, tests the automatic and manual display choices with **96-tic smoke tests** in DOSBox-X, and publishes a new downloadable DOS release. Only after the new ZIP is confirmed does the workflow delete older releases and obsolete DOOM-DOS Actions artifacts. For the longer emulator check, use `python tandydos/smoke.py --emulator PATH --game DIRECTORY --full`.
 
 | DOS command | Renderer overlay | Video mode | Game data |
